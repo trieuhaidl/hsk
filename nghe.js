@@ -65,7 +65,7 @@ async function them(tep, muc = '') {
 function veDs() {
   const q = $('#tim').value.trim().toLowerCase(), nhom = [...new Set([...cac.map(b => b.nhom), ...MUC_SAN])].sort(soSanh), mo = new Set(doc('tt-nghe-mo', []));
   $('#tim').hidden = cac.length < 6;
-  $('#ds').innerHTML = cac.length ? '' : '<p>Chưa có bài nào. Chọn tệp nghe có sẵn trong máy, hoặc nhập mã thư viện chung ở trên để lấy bài từ máy khác.</p>';
+  $('#ds').innerHTML = cac.length ? '' : '<p>Chưa có bài nào. Bấm Thêm tệp nghe hoặc Thêm cả thư mục. Máy đã kết nối Thư viện chung thì tệp tự lên máy chủ, các máy khác sẽ thấy.</p>';
   for (const n of nhom) {
     const ds = cac.filter(b => b.nhom === n && (!q || (b.nhom + ' ' + b.ten).toLowerCase().includes(q)));
     if (!ds.length && (q || !MUC_SAN.includes(n))) continue;
@@ -451,6 +451,7 @@ async function taiVe(b) {
   if (cac.includes(b)) try { await lam('readwrite', (k, t) => { t.put(du, b.id); k.put({...b, thieu: undefined}); }); b.thieu = undefined; veDs(); } catch { toast('Máy hết chỗ lưu nên bài này chỉ nghe được khi có mạng.'); }
   return du;
 }
+const KHO_TRONG = 'kho chưa có bài nào';
 const baoDB = s => $('#ttChung').textContent = s;
 function veChung() { const co = !!MA(); $('#coMa').hidden = !co; $('#chuaMa').hidden = co; if (!co) baoDB('chưa kết nối'); }
 function henDongBo() { if (!MA()) return; clearTimeout(henDB); henDB = setTimeout(dongBo, 800); }
@@ -496,7 +497,7 @@ async function dongBo() {
         if (cac.includes(b)) await lam('readwrite', k => k.put(b)); else await goi('DELETE', '/bai/' + b.id);   // vừa bị xóa trong lúc đưa lên
       } catch (e) { if (!e.ma || e.ma === 401 || e.ma === 507) throw e; hong++; loi = e.message; }
     }
-    baoDB(hong ? `${hong} bài chưa đưa lên được: ${loi}` : `đã đồng bộ ${cac.length} bài`);
+    baoDB(hong ? `${hong} bài chưa đưa lên được: ${loi}` : cac.length ? `đã đồng bộ ${cac.length} bài` : KHO_TRONG);
   } catch (e) {
     if (e.ma === 401) { localStorage.removeItem('tt-nghe-ma'); veChung(); baoDB('mã không còn đúng, hãy nhập lại'); $('#chung').open = true; }
     else baoDB('chưa đồng bộ được: ' + (e.message || 'lỗi lưu trên máy'));
@@ -512,6 +513,7 @@ $('#chuaMa').onsubmit = async e => {
 };
 $('#dbNgay').onclick = dongBo;
 $('#taiHet').onclick = async () => {
+  if (!cac.length) return baoDB(KHO_TRONG);
   const ds = cac.filter(b => b.thieu); $('#taiHet').disabled = true;
   try { for (const [i, b] of ds.entries()) { baoDB(`đang tải về ${i + 1}/${ds.length}`); if (b.thieu && cac.includes(b)) { await taiVe(b); if (b.thieu) throw new Error('máy hết chỗ lưu'); } } baoDB('đã có đủ bài trên máy này'); }
   catch (e) { baoDB('tải về bị dừng: ' + e.message); }

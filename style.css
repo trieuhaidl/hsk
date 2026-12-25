@@ -45,6 +45,15 @@ nav a[aria-current]{background:var(--accent);color:var(--on)}
 label{display:inline-flex;align-items:center;gap:.45rem;min-height:44px}
 select,input,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:.5rem .7rem;min-height:44px}
 input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--accent)}
+/* trộn nhiều bài */
+.nhom{margin:.75rem 0;padding:0 1rem;background:var(--card);border:1px solid var(--line);border-radius:14px}
+.nhom[open]{padding-bottom:1rem}
+.nhom summary{padding:.8rem 0;cursor:pointer}
+.nhom small{margin-left:.4rem}
+.ds{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,18rem),1fr));column-gap:1rem;margin-top:.5rem}
+.ds label{display:flex;cursor:pointer}.ds input{flex:none}
+.chot{position:sticky;bottom:0;display:flex;gap:.6rem;align-items:center;margin-top:1rem;padding:.7rem 0 calc(.7rem + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
+.chot span{flex:1;font-weight:700}
 /* thẻ lật */
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(10rem,1fr));gap:.7rem}
 .grid.dai{grid-template-columns:repeat(auto-fill,minmax(min(100%,18rem),1fr))}

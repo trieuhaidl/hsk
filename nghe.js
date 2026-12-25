@@ -29,7 +29,7 @@ async function lam(che, viec) {    // một giao dịch trên cả hai kho, tr�
     t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => loi(t.error);
   });
 }
-const MUC_SAN = ['HSK 4 - Quyển 1', 'HSK 4 - Quyển 2'];   // các mục luôn hiện, kể cả khi chưa có bài
+const MUC_SAN = ['HSK 4 - Quyển 1', 'HSK 4 - Quyển 2', 'HSK 3'];   // các mục luôn hiện, kể cả khi chưa có bài
 let mucThem = '';                  // mục đang bấm "Thêm tệp vào mục"
 let cac = [];                      // {id, ten, nhom, co, chu}
 const xep = () => cac.sort((a, b) => soSanh(a.nhom, b.nhom) || soSanh(a.ten, b.ten));
@@ -425,20 +425,29 @@ $('#xoaBai').onclick = async () => {
 };
 /* Một lần trên mỗi máy: bài thêm trước khi có mục sẵn được chia theo thư mục và đợt tải, người dùng xem rồi lưu */
 let dot = [];
-function hoiXep() {
-  if (doc('tt-nghe-xep', 0)) return;
+async function hoiXep() {
+  if (doc('tt-nghe-xep', 0) >= 2) return;
   const luc = b => parseInt(b.id.slice(0, 8), 36), cu = cac.filter(b => !MUC_SAN.includes(b.nhom)).sort((a, b) => luc(a) - luc(b));
-  if (!cu.length) return ghi('tt-nghe-xep', 1);
+  if (!cu.length) return ghi('tt-nghe-xep', 2);
+  const laHsk3 = b => /(hsk|教程)[ ._-]*3/i.test(b.nhom + ' ' + b.goc), du4 = MUC_SAN.slice(0, 2).every(m => cac.some(b => b.nhom === m));
+  // hai quyển HSK 4 đã xếp xong, chỉ còn một thư mục (hoặc tên ghi rõ HSK 3): đổi tên luôn, không hỏi
+  if (cu.every(laHsk3) || (du4 && cu.every(b => b.nhom === cu[0].nhom && !/hsk[ ._-]*[1245-9]/i.test(b.nhom + ' ' + b.goc)))) {
+    const cuTen = cu.map(b => b.nhom); cu.forEach(b => b.nhom = 'HSK 3'); xep(); veDs();
+    try { await lam('readwrite', k => { cu.forEach(b => k.put(b)); }); ghi('tt-nghe-xep', 2); toast(`Đã xếp ${cu.length} bài vào mục HSK 3.`); }
+    catch { cu.forEach((b, i) => b.nhom = cuTen[i]); xep(); veDs(); toast('Không lưu được tên mục.'); }
+    return;
+  }
   dot = [];
   for (const b of cu) {
     const d = dot.filter(x => x.nhom === b.nhom).pop();
     if (d && luc(b) - d.cuoi < 120000) { d.ds.push(b); d.cuoi = luc(b); } else dot.push({nhom: b.nhom, ds: [b], dau: luc(b), cuoi: luc(b)});
   }
-  let cat = dot.length, xa = -1;
-  for (let i = 1; i < dot.length; i++) if (dot[i].dau - dot[i - 1].cuoi > xa) { xa = dot[i].dau - dot[i - 1].cuoi; cat = i; }
+  const ba = !du4 && dot.length > 2, n4 = dot.length - (ba ? 1 : 0);   // từ ba đợt trở lên: đợt cuối là HSK 3
+  let cat = n4, xa = -1;
+  for (let i = 1; i < n4; i++) if (dot[i].dau - dot[i - 1].cuoi > xa) { xa = dot[i].dau - dot[i - 1].cuoi; cat = i; }
   const so = n => { const t = n.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(); return /(quyen|tap|book|vol|q)[ ._-]*2|下/.test(t) ? 1 : /(quyen|tap|book|vol|q)[ ._-]*1|上/.test(t) ? 0 : null; };
   $('#cacDot').innerHTML = dot.map((d, i) => {
-    d.ds.sort((a, b) => soSanh(a.ten, b.ten)); const k = so(d.nhom) ?? (i >= cat ? 1 : 0), h = new Date(d.dau);
+    d.ds.sort((a, b) => soSanh(a.ten, b.ten)); const k = d.ds.every(laHsk3) || du4 ? 2 : so(d.nhom) ?? (i >= n4 ? 2 : i >= cat ? 1 : 0), h = new Date(d.dau);
     return `<label><span><b>${d.nhom ? esc(d.nhom) + ', ' : ''}${d.ds.length} bài</b><small>${esc(d.ds[0].ten)}${d.ds.length > 1 ? ' đến ' + esc(d.ds.at(-1).ten) : ''}, thêm lúc ${h.getHours()}:${String(h.getMinutes()).padStart(2, '0')}</small></span><select>${MUC_SAN.map((m, j) => `<option ${j === k ? 'selected' : ''}>${m}</option>`).join('')}<option value="">Giữ nguyên</option></select></label>`;
   }).join('');
   $('#hopXep').returnValue = ''; $('#hopXep').showModal();
@@ -448,7 +457,7 @@ $('#hopXep').onclose = async () => {
   const doi = [];
   $$('#cacDot select').forEach((o, i) => { if (o.value) dot[i].ds.forEach(b => { b.nhom = o.value; doi.push(b); }); });
   xep(); veDs();
-  try { await lam('readwrite', k => { doi.forEach(b => k.put(b)); }); ghi('tt-nghe-xep', 1); toast(`Đã xếp ${doi.length} bài.`); } catch { toast('Không lưu được tên mục.'); }
+  try { await lam('readwrite', k => { doi.forEach(b => k.put(b)); }); ghi('tt-nghe-xep', 2); toast(`Đã xếp ${doi.length} bài.`); } catch { toast('Không lưu được tên mục.'); }
 };
 const doiBai = d => { const b = cac[cac.indexOf(nay) + d]; if (b) location.hash = b.id; };
 

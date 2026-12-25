@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Luyện nghe tiếng Trung</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Nghe từng câu tiếng Trung, lặp nhiều lần, xem sóng âm và chữ của bài.">
+<meta name="theme-color" content="#0b6b4f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="nghe.css">
+</head>
+<body>
+<header><a href="./" class="brand"><img src="assets/icon-192.png" alt="" width="36" height="36">Từ vựng tiếng Trung</a></header>
+<main class="nghe">
+<aside id="ben">
+  <a class="back" href="./">← Từ vựng</a>
+  <h1>Luyện nghe</h1>
+  <div class="row bar" style="margin-top:1rem">
+    <label class="btn pri tep">Thêm tệp nghe<input type="file" id="tep" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac,.aac,.opus,.txt" multiple></label>
+    <label class="btn tep" id="lThuMuc">Thêm cả thư mục<input type="file" id="thuMuc" webkitdirectory multiple></label>
+  </div>
+  <input id="tim" type="search" placeholder="Tìm bài" aria-label="Tìm bài" hidden>
+  <div id="ds"></div>
+  <small id="dung"></small>
+</aside>
+
+<section id="phat" hidden>
+  <a class="back" id="veDs" href="#">← Danh sách bài nghe</a>
+  <div class="row dau"><h1 id="ten"></h1><button id="suaBai">Sửa bài</button></div>
+  <p id="tt" role="status"></p>
+  <canvas id="tong" role="img" aria-label="Sóng âm cả bài, chạm để nhảy tới"></canvas>
+  <canvas id="song" role="img" aria-label="Sóng âm chi tiết. Chạm để nhảy tới, chạm hai lần để phát câu, kéo để lặp một đoạn"></canvas>
+  <div class="gio"><span id="tNay">0:00</span><b id="cauNay"></b><span id="tHet">0:00</span></div>
+  <div class="dk">
+    <button id="truoc" aria-label="Câu trước"><svg viewBox="0 0 24 24"><path d="M6 5h2.5v14H6zM20 5v14L9.5 12z"/></svg></button>
+    <button id="lui" aria-label="Lùi 1 giây">−1s</button>
+    <button id="lai" aria-label="Nghe lại câu"><svg viewBox="0 0 24 24"><path d="M12 5V1.5L7 6l5 4.5V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></svg></button>
+    <button id="chay" class="pri" aria-label="Phát"></button>
+    <button id="toi1" aria-label="Tới 1 giây">+1s</button>
+    <button id="sau" aria-label="Câu sau"><svg viewBox="0 0 24 24"><path d="M15.5 5H18v14h-2.5zM4 5l10.5 7L4 19z"/></svg></button>
+  </div>
+  <div class="row tuy">
+    <label>Mỗi câu nghe <select id="lap"><option value="1">1 lần</option><option value="2">2 lần</option><option value="3">3 lần</option><option value="5">5 lần</option><option value="10">10 lần</option><option value="20">20 lần</option><option value="0">lặp mãi</option></select></label>
+    <label>Nghỉ giữa các lần <select id="nghi"><option value="0">không</option><option value="1">1 giây</option><option value="2">2 giây</option><option value="3">3 giây</option><option value="-1">bằng độ dài câu</option></select></label>
+    <label><input type="checkbox" id="lapBai"> Lặp cả bài</label>
+    <label><input type="checkbox" id="dungCau"> Dừng sau mỗi câu</label>
+    <span class="nhom2">Tốc độ <button id="cham" aria-label="Chậm hơn">−</button><b id="tocDo"></b><button id="nhanh" aria-label="Nhanh hơn">+</button></span>
+    <span class="nhom2">Phóng sóng <button id="nho" aria-label="Thu nhỏ sóng">−</button><button id="to" aria-label="Phóng to sóng">+</button></span>
+    <button id="boAB" hidden>Bỏ lặp đoạn</button>
+  </div>
+  <div class="row tuy">
+    <label><input type="checkbox" id="hienZh"> Hiện chữ</label>
+    <label id="lVi"><input type="checkbox" id="hienVi"> Tiếng Việt</label>
+    <label id="lMot"><input type="checkbox" id="motCau"> Chỉ câu đang nghe</label>
+    <button id="suaChu">Nhập chữ bài</button>
+    <button id="dongBo" hidden>Đồng bộ bằng tay</button>
+  </div>
+  <small id="ttChu"></small>
+  <div id="thanhDB" hidden><p id="chuDB"></p><div class="row"><button id="danhDau" class="pri">Đánh dấu</button><button id="boQua">Bỏ qua</button><button id="luiDB">Lùi lại</button><button id="huyDB">Hủy</button></div></div>
+  <div id="chu" hidden></div>
+  <details class="nhom"><summary><b>Chỉnh cách chia câu</b></summary>
+    <label>Độ nhạy <input type="range" id="nhay" min="0.02" max="0.4" step="0.01"> <span id="nhayV"></span></label>
+    <label>Khoảng lặng tối thiểu <input type="range" id="lang" min="100" max="1000" step="25"> <span id="langV"></span></label>
+    <p>Câu bị gộp quá dài: tăng độ nhạy hoặc giảm khoảng lặng. Câu bị cắt vụn: làm ngược lại. Mỗi bài lưu riêng.</p>
+  </details>
+  <details class="nhom phim"><summary><b>Phím tắt trên máy tính</b></summary>
+    <p>Phím cách: phát, dừng. ↓ hoặc R: nghe lại câu. ← →: câu trước, câu sau. Shift + ← →: lùi, tới 1 giây. [ ]: chậm, nhanh. L: lặp mãi một câu. A: lặp cả bài. P: dừng sau mỗi câu. T: chữ Trung. V: tiếng Việt. + −: phóng sóng. Esc: bỏ lặp đoạn. N, B: bài sau, bài trước.</p>
+    <p>Trên sóng: bấm để nhảy tới, bấm đúp để phát câu, kéo để lặp một đoạn, lăn chuột để phóng to.</p>
+  </details>
+</section>
+</main>
+
+<dialog id="hopChu"><form method="dialog"><h2>Chữ của bài</h2>
+  <p>Mỗi câu một dòng. Hội thoại ghi tên trước dấu hai chấm, ví dụ 男：你好！</p>
+  <label for="oZh">Tiếng Trung</label><textarea id="oZh" lang="zh-CN" spellcheck="false"></textarea>
+  <label for="oVi">Tiếng Việt, mỗi dòng dịch một dòng ở trên (có thể bỏ trống)</label><textarea id="oVi" spellcheck="false"></textarea>
+  <small id="demChu"></small>
+  <div class="row"><button class="pri" value="luu">Lưu</button><button value="huy" formnovalidate>Hủy</button><button type="button" id="taiChu">Tải chữ về tệp</button></div></form></dialog>
+<dialog id="hopBai"><form method="dialog"><h2>Sửa bài</h2>
+  <label for="oTen">Tên bài</label><input id="oTen" maxlength="120">
+  <label for="oNhom">Nhóm, ví dụ HSK 4</label><input id="oNhom" maxlength="80" list="cacNhom"><datalist id="cacNhom"></datalist>
+  <div class="row"><button class="pri" value="luu">Lưu</button><button value="huy">Hủy</button><button type="button" id="xoaBai">Xóa bài</button></div></form></dialog>
+<div id="toast" role="status"></div>
+<noscript>Ứng dụng cần bật JavaScript.</noscript>
+<script src="nghe-chu.js"></script>
+<script src="nghe.js"></script>
+</body>
+</html>

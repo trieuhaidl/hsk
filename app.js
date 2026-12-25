@@ -219,7 +219,7 @@ function trangChu() {
     return `<li><a href="#/bai/${b.id}"><span class="big" lang="zh-CN">${esc([...(ds[0]?.zh || '')].slice(0, 2).join(''))}</span><span><b>${esc(b.ten)}</b><small>Đã nhớ ${n}/${ds.length}</small><progress max="${ds.length || 1}" value="${n}" aria-label="Đã nhớ"></progress></span></a></li>`;
   };
   app.innerHTML = `<h1>Chọn bài học</h1><p>Mỗi lần mở bài, thẻ được xáo sang thứ tự khác, để bạn nhớ chữ và nghĩa chứ không nhớ vị trí.</p>
-  <a class="btn pri" href="#/chon">Trộn nhiều bài</a>
+  <div class="row"><a class="btn pri" href="#/chon">Trộn nhiều bài</a><a class="btn" href="nghe.html">Luyện nghe</a></div>
   <h2>Bài của tôi</h2>${cuaToi.length ? `<ul class="lessons">${cuaToi.map(o).join('')}</ul>` : '<p>Chưa có bài nào. Bạn có thể nhập từ vựng từ giáo trình đang học.</p>'}
   <div class="row"><a class="btn pri" href="#/soan/moi">Thêm bài</a><button id="xuat">Sao lưu</button><button id="nhap">Khôi phục</button><input type="file" id="tep" accept=".json,application/json" hidden></div>
   <h2 id="co-san">Bài có sẵn</h2><nav class="cap" aria-label="Cấp độ">${cap.map(c => `<button aria-pressed="${c === chon}">${c}</button>`).join('')}</nav>

@@ -1,0 +1,2 @@
+{"id":"./","name":"Học từ vựng tiếng Trung","short_name":"Tiếng Trung","description":"Lật thẻ, xáo trộn, nối cặp và ghép câu để nhớ từ vựng tiếng Trung.","lang":"vi","start_url":"./","scope":"./","display":"standalone","background_color":"#0b6b4f","theme_color":"#0b6b4f",
+"icons":[{"src":"assets/icon-192.png","sizes":"192x192","type":"image/png"},{"src":"assets/icon-512.png","sizes":"512x512","type":"image/png"},{"src":"assets/icon-maskable.png","sizes":"512x512","type":"image/png","purpose":"maskable"}]}

@@ -1,0 +1,13 @@
+# hsk.desk.ap.vn: app học từ vựng tiếng Trung (PWA)
+
+HTML, CSS, JS thuần, không cần build, không cần máy chủ xử lý. Người học lưu bài và tiến độ trong `localStorage` của từng máy.
+
+| Tệp | Việc |
+|---|---|
+| `lessons.js` | Bài có sẵn. Mỗi dòng: chữ Trung \| pinyin \| nghĩa. Cụm từ và câu dùng dấu cách để ngăn từ |
+| `app.js` | Lật thẻ, Từng thẻ, Nối cặp, Ghép câu, soạn bài, sao lưu |
+| `sw.js` | Chạy offline. Thêm tệp mới thì ghi vào `FILES` và tăng số ở `CACHE` |
+
+- Chạy thử: `python3 -m http.server 8080 --bind 127.0.0.1`, mở http://localhost:8080
+- Cài lên điện thoại bắt buộc phải có HTTPS.
+- Không đổi `id` của bài có sẵn, vì tiến độ học lưu theo `id`.

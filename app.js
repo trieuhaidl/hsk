@@ -1,0 +1,303 @@
+'use strict';
+{
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const app = $('#app');
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem('tt-' + k)) ?? d; } catch { return d; } };
+const save = (k, v) => { try { localStorage.setItem('tt-' + k, JSON.stringify(v)); return true; } catch { toast('Không lưu được: bộ nhớ trình duyệt bị chặn hoặc đã đầy.'); return false; } };
+let toastT;
+function toast(s) { $('#toast').textContent = s; clearTimeout(toastT); toastT = setTimeout(() => $('#toast').textContent = '', 5000); }
+
+/* ---------- Dữ liệu ---------- */
+const DAU = /^[\p{P}\p{S}]+$/u;
+const LOAI = {tu: 'Từ', cum: 'Cụm từ', cau: 'Câu'};
+function tachTu(s) {               // các từ của một câu, bỏ dấu câu
+  let t = s.trim().split(/\s+/);
+  if (t.length === 1) t = window.Intl?.Segmenter ? [...new Intl.Segmenter('zh', {granularity: 'word'}).segment(s)].map(x => x.segment) : [...s];
+  return t.map(x => x.replace(/[\p{P}\p{S}\s]/gu, '')).filter(Boolean);
+}
+function docDong(text, loai) {
+  return text.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
+    const p = l.split(/[|\t｜]/).map(x => x.trim());
+    const [z, y, v] = p.length === 2 ? [p[0], '', p[1]] : p;
+    return z && v ? {zh: z.replace(/\s+/g, ''), goc: z, py: y, vi: v, loai} : {loi: l};
+  });
+}
+const doc = b => Object.keys(LOAI).flatMap(k => docDong(b[k] || '', k)).filter(x => !x.loi);
+let cuaToi = load('bai', []);
+const tatCa = () => [...cuaToi, ...BAI_CO_SAN];
+let nho = load('nho', {});         // nho[bài][chữ] = 1 đã nhớ, 0 chưa nhớ
+const ghiNho = (id, zh, v) => { (nho[id] ??= {})[zh] = v; save('nho', nho); };
+const cd = {mat: 'zh', py: false, loai: 'all', ghep: 'zh', ...load('caidat', {})};
+const datCD = (k, v) => { cd[k] = v; save('caidat', cd); };
+
+/* Xáo kiểu Sattolo: từ 2 phần tử trở lên, không phần tử nào đứng yên chỗ cũ */
+function xao(a) {
+  a = [...a];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * i); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+
+/* ---------- Đọc thành tiếng ---------- */
+const synth = window.speechSynthesis;
+synth?.getVoices();
+function noi(t) {
+  if (!synth) return toast('Trình duyệt này không đọc được thành tiếng.');
+  const vs = synth.getVoices(), v = vs.find(x => /^zh[-_]CN/i.test(x.lang)) || vs.find(x => /^(zh|cmn)/i.test(x.lang));
+  if (vs.length && !v) return toast('Máy này chưa có giọng đọc tiếng Trung. Hãy cài thêm giọng đọc trong cài đặt của máy.');
+  synth.cancel();
+  const u = new SpeechSynthesisUtterance(t); u.lang = 'zh-CN'; u.rate = .85; if (v) u.voice = v;
+  synth.speak(u);
+}
+const LOA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg>';
+
+/* ---------- Thẻ ---------- */
+const matThe = () => cd.mat === 'lan' ? (Math.random() < .5 ? 'zh' : 'vi') : cd.mat;
+function the(x, truoc, id) {
+  const mat = (m, hoi) => {
+    const py = x.py && (!hoi || (m === 'zh' && cd.py)) ? `<span class="py">${esc(x.py)}</span>` : '';
+    return m === 'zh' ? `<span class="face"><span class="zh${x.zh.length > 4 ? ' lon' : ''}" lang="zh-CN">${esc(x.zh)}</span>${py}</span>`
+                      : `<span class="face vi"><span class="nghia">${esc(x.vi)}</span>${py}</span>`;
+  };
+  return `<div class="card" data-i="${id}"><button class="flip">${mat(truoc, true)}${mat(truoc === 'zh' ? 'vi' : 'zh', false)}</button><button class="say" aria-label="Nghe đọc">${LOA}</button></div>`;
+}
+function lat(f, on = !f.classList.contains('on')) {
+  f.classList.toggle('on', on);
+  [...f.children].forEach((m, i) => m.setAttribute('aria-hidden', (i === 1) !== on));
+}
+const chonMat = () => `<label>Mặt trước <select id="mat"><option value="zh">Tiếng Trung</option><option value="vi">Tiếng Việt</option><option value="lan">Lẫn lộn</option></select></label>
+<label><input type="checkbox" id="py"> Hiện pinyin ở mặt trước</label>`;
+const chonLoai = ds => `<label>Học <select id="loai"><option value="all">Tất cả (${ds.length})</option>${Object.keys(LOAI).filter(k => ds.some(x => x.loai === k)).map(k => `<option value="${k}">${LOAI[k]} (${ds.filter(x => x.loai === k).length})</option>`).join('')}</select></label>`;
+function noiChon(ve) {
+  for (const k of ['mat', 'loai', 'ghep']) { const e = $('#' + k); if (!e) continue; e.value = cd[k]; if (!e.value) e.value = 'all'; e.onchange = () => { datCD(k, e.value); ve(); }; }
+  const p = $('#py'); if (p) { p.checked = cd.py; p.onchange = () => { datCD('py', p.checked); ve(); }; }
+}
+const loc = ds => { const r = ds.filter(x => x.loai === cd.loai); return r.length ? r : ds; };
+
+/* ---------- Bốn cách học ---------- */
+let phim = null;                   // xử lý bàn phím của màn hiện tại
+
+function manThe(box, ds) {
+  let tt;
+  box.innerHTML = `<div class="row bar">${chonLoai(ds)}${chonMat()}</div>
+  <div class="row bar"><button class="pri" id="xao">Xáo trộn</button><button id="goc">Về thứ tự bài</button><button id="lat">Lật hết</button></div><div class="grid"></div>`;
+  const g = $('.grid', box);
+  const nhan = () => $('#lat').textContent = $$('.flip', g).every(f => f.classList.contains('on')) ? 'Úp hết' : 'Lật hết';
+  const ve = () => {
+    g.classList.toggle('dai', tt.every(x => x.loai === 'cau'));
+    g.innerHTML = tt.map((x, i) => the(x, matThe(), i)).join('');
+    $$('.flip', g).forEach(f => lat(f, false)); nhan();
+  };
+  const doi = moi => {             // vẽ lại rồi cho thẻ trượt từ chỗ cũ tới chỗ mới
+    const cu = new Map($$('.card', g).map(c => [tt[c.dataset.i], c.getBoundingClientRect()]));
+    tt = moi; ve();
+    if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+    $$('.card', g).forEach(c => { const a = cu.get(tt[c.dataset.i]), b = c.getBoundingClientRect();
+      if (a) c.animate([{transform: `translate(${a.left - b.left}px,${a.top - b.top}px)`}, {transform: 'none'}], {duration: 450, easing: 'ease-in-out'}); });
+  };
+  const dau = () => { tt = xao(loc(ds)); ve(); };
+  noiChon(dau); dau();
+  $('#xao').onclick = () => doi(xao(tt));
+  $('#goc').onclick = () => doi(loc(ds));
+  $('#lat').onclick = () => { const on = $('#lat').textContent === 'Lật hết'; $$('.flip', g).forEach(f => lat(f, on)); nhan(); };
+  g.onclick = e => {
+    const c = e.target.closest('.card'); if (!c) return;
+    if (e.target.closest('.say')) noi(tt[c.dataset.i].zh); else { lat($('.flip', c)); nhan(); }
+  };
+}
+
+function manTungThe(box, ds, b) {
+  let hang, tong, quen;
+  box.innerHTML = `<div class="row bar">${chonLoai(ds)}${chonMat()}</div><div id="cho"></div>`;
+  const cho = $('#cho');
+  const batDau = d => { hang = xao(d); tong = d.length; quen = new Set(); ve(); };
+  const ve = () => {
+    phim = null;
+    if (!hang.length) {
+      cho.innerHTML = `<div class="one"><h2>Xong ${tong} thẻ</h2><p>${quen.size ? `Nhớ ngay ${tong - quen.size} thẻ. Còn ${quen.size} thẻ từng quên, nên ôn thêm.` : 'Bạn nhớ tất cả ngay lần đầu.'}</p>
+      <div class="row">${quen.size ? '<button class="pri" id="onquen">Ôn thẻ từng quên</button>' : ''}<button id="lai">Xáo lại từ đầu</button></div></div>`;
+      if (quen.size) $('#onquen').onclick = () => batDau([...quen]);
+      $('#lai').onclick = () => batDau(loc(ds));
+      return;
+    }
+    const x = hang[0];
+    cho.innerHTML = `<div class="one ${x.loai === 'cau' ? 'cau' : ''}"><small>Còn ${hang.length} thẻ</small><progress max="${tong}" value="${tong - hang.length}" aria-label="Tiến độ"></progress><br>
+    ${the(x, matThe(), 0)}<div class="two"><button id="chua">Chưa nhớ</button><button class="pri" id="roi">Đã nhớ</button></div><p><small>Chạm thẻ để lật. Trên máy tính: phím cách để lật, ← chưa nhớ, → đã nhớ.</small></p></div>`;
+    const f = $('.flip', cho); lat(f, false);
+    f.onclick = () => lat(f);
+    $('.say', cho).onclick = () => noi(x.zh);
+    const tl = ok => {
+      hang.shift();
+      if (ok) { if (!quen.has(x)) ghiNho(b.id, x.zh, 1); }
+      else { quen.add(x); ghiNho(b.id, x.zh, 0); hang.splice(Math.min(hang.length, 3 + Math.floor(Math.random() * 3)), 0, x); }
+      ve();
+    };
+    $('#roi').onclick = () => tl(true); $('#chua').onclick = () => tl(false);
+    phim = e => {
+      if (e.key === ' ') { e.preventDefault(); lat(f); }
+      else if (e.key === 'ArrowRight') tl(true); else if (e.key === 'ArrowLeft') tl(false);
+    };
+  };
+  const dau = () => batDau(loc(ds));
+  noiChon(dau); dau();
+}
+
+function manNoi(box, ds) {
+  let con, trai, phai, xong, chon;
+  box.innerHTML = `<div class="row bar">${chonLoai(ds)}</div><div class="row bar"><button id="xt">Xáo tiếng Trung</button><button id="xv">Xáo tiếng Việt</button></div><div id="cho"></div>`;
+  const cho = $('#cho');
+  const luot = () => { const n = con.splice(0, con.length === 7 ? 4 : 6); trai = n; phai = xao(n); xong = {zh: new Set(), vi: new Set()}; chon = null; ve(); };
+  const cot = (d, m) => `<div class="col">${d.map((x, i) => `<button class="it ${xong[m].has(x) ? 'xong' : ''}" data-m="${m}" data-i="${i}" ${m === 'zh' ? 'lang="zh-CN"' : ''} aria-pressed="${!!chon && chon.m === m && chon.x === x}">${esc(x[m])}</button>`).join('')}</div>`;
+  const ve = () => {
+    const het = xong.zh.size === trai.length;
+    $('#xt').disabled = $('#xv').disabled = het;
+    cho.innerHTML = het ? `<h2>Đã nối đúng hết ${trai.length} cặp</h2><div class="row"><button class="pri" id="tiep">${con.length ? `Tiếp tục (còn ${con.length} mục)` : 'Xáo lại từ đầu'}</button></div>`
+      : `<small>Chọn một ô tiếng Trung và ô nghĩa của nó.</small><div class="two">${cot(trai, 'zh')}${cot(phai, 'vi')}</div>`;
+    if (het) $('#tiep').onclick = () => con.length ? luot() : dau();
+  };
+  cho.onclick = e => {
+    const n = e.target.closest('.it'); if (!n) return;
+    const m = n.dataset.m, x = (m === 'zh' ? trai : phai)[n.dataset.i];
+    if (m === 'zh') noi2(x.zh);
+    if (!chon || chon.m === m) { chon = chon?.x === x ? null : {m, x}; return ve(); }
+    if (chon.x.vi === x.vi || chon.x.zh === x.zh) { xong[m].add(x); xong[chon.m].add(chon.x); chon = null; return ve(); }
+    chon = null; const cu = $('.it[aria-pressed=true]', cho); ve();
+    [n, cu].forEach(o => { const y = $(`.it[data-m="${o.dataset.m}"][data-i="${o.dataset.i}"]`, cho); y.classList.add('sai'); setTimeout(() => y.classList.remove('sai'), 700); });
+  };
+  const noi2 = t => { if (synth?.getVoices().some(v => /^(zh|cmn)/i.test(v.lang))) noi(t); };
+  $('#xt').onclick = () => { trai = xao(trai); ve(); };
+  $('#xv').onclick = () => { phai = xao(phai); ve(); };
+  const dau = () => { con = xao(loc(ds)); luot(); };
+  noiChon(dau); dau();
+}
+
+function manGhep(box, ds) {
+  const tu = x => cd.ghep === 'zh' ? tachTu(x.goc) : x.vi.split(/\s+/).map(w => w.replace(/[\p{P}\p{S}]/gu, '').toLowerCase()).filter(Boolean);
+  let hang, x, dung, manh, dat;
+  box.innerHTML = `<div class="row bar"><label>Ghép <select id="ghep"><option value="zh">Câu tiếng Trung</option><option value="vi">Câu tiếng Việt</option></select></label></div><div id="cho"></div>`;
+  const cho = $('#cho');
+  const tiep = () => {
+    if (!hang.length) return dau();
+    x = hang.shift(); dung = tu(x); dat = [];
+    let t = dung.map((w, i) => i);
+    for (let k = 0; k < 20; k++) { t = xao(t); if (t.map(i => dung[i]).join(' ') !== dung.join(' ')) break; }
+    manh = t; ve();
+  };
+  const ve = () => {
+    const L = cd.ghep === 'zh' ? 'lang="zh-CN"' : '', nut = i => `<button data-i="${i}" ${L}>${esc(dung[i])}</button>`;
+    const du = dat.length === dung.length, ok = du && dat.map(i => dung[i]).join('') === dung.join('');
+    cho.innerHTML = `<small>${cd.ghep === 'zh' ? 'Chạm các từ theo đúng thứ tự để thành câu có nghĩa:' : 'Chạm các tiếng theo đúng thứ tự để dịch câu:'}</small>
+    <p class="de" ${cd.ghep === 'zh' ? '' : 'lang="zh-CN"'}>${esc(cd.ghep === 'zh' ? x.vi : x.zh)}</p>
+    <div class="o" aria-label="Câu của bạn">${dat.map(nut).join('')}</div><div class="o" aria-label="Các từ còn lại">${manh.filter(i => !dat.includes(i)).map(nut).join('')}</div>
+    <div class="kq" role="status">${!du ? '' : `<b class="${ok ? '' : 'no'}">${ok ? 'Đúng rồi' : 'Chưa giống câu mẫu. Chạm vào từ để gỡ ra, hoặc xem câu mẫu:'}</b>${ok ? mau() : '<br><button id="xem">Xem câu mẫu</button>'}`}</div>
+    <div class="row"><button id="xl">Xáo lại</button><button id="nghe">Nghe đọc</button><button id="tiep" class="${ok ? 'pri' : ''}">${hang.length ? 'Câu tiếp' : 'Làm lại từ đầu'}</button></div>`;
+    $('#tiep').onclick = tiep;
+    $('#nghe').onclick = () => noi(x.zh);
+    $('#xl').onclick = () => { manh = xao(manh); dat = []; ve(); };
+    if ($('#xem')) $('#xem').onclick = () => $('#xem').outerHTML = mau();
+  };
+  const mau = () => `<div class="zh" lang="zh-CN">${esc(x.zh)}</div><div class="py">${esc(x.py)}</div><div>${esc(x.vi)}</div>`;
+  cho.onclick = e => {
+    const n = e.target.closest('.o button'); if (!n) return;
+    const i = +n.dataset.i; dat = dat.includes(i) ? dat.filter(k => k !== i) : [...dat, i]; ve();
+  };
+  const dau = () => {
+    hang = xao(ds.filter(y => y.loai !== 'tu' && tu(y).length > 1).sort((a, b) => (a.loai === 'cau') - (b.loai === 'cau')));
+    if (hang.length) tiep(); else cho.innerHTML = '<p>Bài này chưa có cụm từ hoặc câu nào đủ hai từ để ghép.</p>';
+  };
+  noiChon(dau); dau();
+}
+const MAN = {the: ['Lật thẻ', manThe], tung: ['Từng thẻ', manTungThe], noi: ['Nối cặp', manNoi], ghep: ['Ghép câu', manGhep]};
+
+/* ---------- Các trang ---------- */
+function trangChu() {
+  const o = b => {
+    const ds = doc(b), n = ds.filter(x => nho[b.id]?.[x.zh] === 1).length;
+    return `<li><a href="#/bai/${b.id}"><span class="big" lang="zh-CN">${esc([...(ds[0]?.zh || '')].slice(0, 2).join(''))}</span><span><b>${esc(b.ten)}</b><small>Đã nhớ ${n}/${ds.length}</small><progress max="${ds.length || 1}" value="${n}" aria-label="Đã nhớ"></progress></span></a></li>`;
+  };
+  app.innerHTML = `<h1>Chọn bài học</h1><p>Mỗi lần mở bài, thẻ được xáo sang thứ tự khác, để bạn nhớ chữ và nghĩa chứ không nhớ vị trí.</p>
+  <h2>Bài của tôi</h2>${cuaToi.length ? `<ul class="lessons">${cuaToi.map(o).join('')}</ul>` : '<p>Chưa có bài nào. Bạn có thể nhập từ vựng từ giáo trình đang học.</p>'}
+  <div class="row"><a class="btn pri" href="#/soan/moi">Thêm bài</a><button id="xuat">Sao lưu</button><button id="nhap">Khôi phục</button><input type="file" id="tep" accept=".json,application/json" hidden></div>
+  <h2>Bài có sẵn</h2><ul class="lessons">${BAI_CO_SAN.map(o).join('')}</ul>`;
+  $('#xuat').onclick = () => {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({bai: cuaToi, nho}, null, 1)], {type: 'application/json'}));
+    a.download = 'tu-vung-tieng-trung.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  };
+  $('#nhap').onclick = () => $('#tep').click();
+  $('#tep').onchange = async e => {
+    try {
+      const d = JSON.parse(await e.target.files[0].text()), S = v => typeof v === 'string' ? v : '';
+      if (!Array.isArray(d.bai)) throw 0;
+      const moi = d.bai.filter(b => b && /^toi-[a-z0-9]+$/.test(b.id) && S(b.ten)).map(b => ({id: b.id, ten: b.ten, tu: S(b.tu), cum: S(b.cum), cau: S(b.cau)}));
+      const trung = moi.filter(b => cuaToi.some(c => c.id === b.id)).length;
+      if (trung && !confirm(`${trung} bài đã có trên máy này sẽ được thay bằng bản trong tệp. Tiếp tục?`)) return;
+      cuaToi = [...moi, ...cuaToi.filter(c => !moi.some(b => b.id === c.id))];
+      for (const id of tatCa().map(b => b.id)) if (d.nho?.[id] && typeof d.nho[id] === 'object') nho[id] = {...nho[id], ...d.nho[id]};
+      if (save('bai', cuaToi) && save('nho', nho)) toast(`Đã khôi phục ${moi.length} bài.`);
+      trangChu();
+    } catch { toast('Tệp này không phải bản sao lưu của ứng dụng.'); }
+  };
+}
+
+function trangBai(b, man) {
+  const ds = doc(b), rieng = cuaToi.includes(b);
+  app.innerHTML = `<a class="back" href="#/">← Tất cả bài</a><div class="row" style="justify-content:space-between"><h1>${esc(b.ten)}</h1>${rieng ? `<a class="btn" href="#/soan/${b.id}">Sửa bài</a>` : ''}</div>
+  <nav aria-label="Cách học">${Object.entries(MAN).map(([k, [t]]) => `<a href="#/bai/${b.id}/${k}" ${k === man ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav><div id="man"></div>`;
+  MAN[man][1]($('#man'), ds, b);
+}
+
+function trangSoan(b) {
+  const v = b || {ten: '', tu: '', cum: '', cau: ''};
+  const o = (k, nhan, vd) => `<label for="f-${k}">${nhan}</label><textarea id="f-${k}" spellcheck="false" placeholder="${vd}">${'\n' + esc(v[k].trim())}</textarea>`;
+  app.innerHTML = `<a class="back" href="#/${b ? 'bai/' + b.id : ''}">← Quay lại</a><h1>${b ? 'Sửa bài' : 'Thêm bài'}</h1>
+  <p>Mỗi dòng một mục: chữ Trung | pinyin | nghĩa. Có thể bỏ pinyin: chữ Trung | nghĩa. Dán thẳng từ Excel cũng được.</p>
+  <form><label for="f-ten">Tên bài</label><input id="f-ten" required maxlength="80" value="${esc(v.ten)}">
+  ${o('tu', 'Từ vựng', '学习 | xuéxí | học tập')}${o('cum', 'Cụm từ', '学习 汉语 | xuéxí Hànyǔ | học tiếng Trung')}${o('cau', 'Câu', '我 学习 汉语 。 | Wǒ xuéxí Hànyǔ. | Tôi học tiếng Trung.')}
+  <p>Trong cụm từ và câu, đặt dấu cách giữa các từ để phần ghép câu tách đúng. Nếu không đặt, ứng dụng tự tách.</p>
+  <div class="row"><button class="pri">Lưu bài</button>${b ? '<button type="button" id="xoa">Xóa bài</button>' : ''}</div></form>`;
+  $('form').onsubmit = e => {
+    e.preventDefault();
+    const m = {id: b?.id || 'toi-' + Date.now().toString(36), ten: $('#f-ten').value.trim()};
+    if (!m.ten) return toast('Hãy đặt tên bài.');
+    for (const k in LOAI) {
+      m[k] = $('#f-' + k).value.trim();
+      const s = docDong(m[k], k).find(x => x.loi);
+      if (s) { $('#f-' + k).focus(); return toast(`Dòng này thiếu nghĩa hoặc thiếu dấu |: ${s.loi}`); }
+    }
+    if (doc(m).length < 2) return toast('Bài cần ít nhất 2 mục để xáo trộn.');
+    const moi = b ? cuaToi.map(c => c === b ? m : c) : [m, ...cuaToi];
+    if (!save('bai', moi)) return;
+    cuaToi = moi; location.hash = '#/bai/' + m.id;
+  };
+  if (b) $('#xoa').onclick = () => {
+    if (!confirm(`Xóa bài "${b.ten}"? Không thể lấy lại nếu chưa sao lưu.`)) return;
+    cuaToi = cuaToi.filter(c => c !== b); delete nho[b.id]; save('bai', cuaToi); save('nho', nho); location.hash = '#/';
+  };
+}
+
+function di() {
+  phim = null; synth?.cancel();
+  const [, t, id, man] = location.hash.split('/'), b = tatCa().find(x => x.id === id);
+  if (t === 'bai' && b) trangBai(b, Object.hasOwn(MAN, man) ? man : 'the');
+  else if (t === 'soan' && (id === 'moi' || cuaToi.includes(b))) trangSoan(b);
+  else trangChu();
+  if (!man) scrollTo(0, 0);
+}
+addEventListener('hashchange', di);
+addEventListener('keydown', e => { if (phim && !e.ctrlKey && !e.altKey && !e.metaKey && !e.target.closest('select,input,textarea,a') && !(e.key === ' ' && e.target.closest('button:not(.flip)'))) phim(e); });
+di();
+
+/* ---------- Cài đặt PWA ---------- */
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+navigator.storage?.persist?.();
+const cai = $('#install'), daCai = matchMedia('(display-mode:standalone)').matches || navigator.standalone;
+const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+let moi;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); moi = e; cai.hidden = false; });
+addEventListener('appinstalled', () => cai.hidden = true);
+if (ios && !daCai) cai.hidden = false;
+cai.onclick = async () => {
+  if (!moi) return toast('Trên iPhone, iPad: mở bằng Safari, bấm nút Chia sẻ, chọn "Thêm vào MH chính".');
+  moi.prompt(); await moi.userChoice; moi = null; cai.hidden = true;
+};
+}

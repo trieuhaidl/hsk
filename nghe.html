@@ -22,6 +22,11 @@
     <label class="btn pri tep">Thêm tệp nghe<input type="file" id="tep" accept="audio/*,.mp3,.m4a,.wav,.ogg,.flac,.aac,.opus,.txt" multiple></label>
     <label class="btn tep" id="lThuMuc">Thêm cả thư mục<input type="file" id="thuMuc" webkitdirectory multiple></label>
   </div>
+  <details class="nhom" id="chung"><summary><b>Thư viện chung</b> <small id="ttChung" role="status"></small></summary>
+    <form id="chuaMa"><p>Nhập mã một lần để máy tính và điện thoại dùng chung bài nghe. Bài trên máy này sẽ được đưa lên máy chủ.</p>
+      <label for="oMa">Mã thư viện</label><input id="oMa" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="80"><button class="pri">Kết nối</button></form>
+    <div id="coMa" hidden><p>Bài thêm hoặc sửa ở máy này sẽ tự có ở các máy khác.</p><div class="row"><button id="dbNgay">Đồng bộ ngay</button><button id="taiHet">Tải hết về máy</button><button id="ngat">Ngắt kết nối</button></div></div>
+  </details>
   <input id="tim" type="search" placeholder="Tìm bài" aria-label="Tìm bài" hidden>
   <div id="ds"></div>
   <small id="dung"></small>

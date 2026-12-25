@@ -122,7 +122,7 @@ function manTungThe(box, ds, b) {
     }
     const x = hang[0];
     cho.innerHTML = `<div class="one ${x.loai === 'cau' ? 'cau' : ''}"><small>Còn ${hang.length} thẻ</small><progress max="${tong}" value="${tong - hang.length}" aria-label="Tiến độ"></progress><br>
-    ${the(x, matThe(), 0)}<div class="two"><button id="chua">Chưa nhớ</button><button class="pri" id="roi">Đã nhớ</button></div><p><small>Chạm thẻ để lật. Trên máy tính: phím cách để lật, ← chưa nhớ, → đã nhớ.</small></p></div>`;
+    ${the(x, matThe(), 0)}<div class="two"><button id="chua">Chưa nhớ</button><button class="pri" id="roi">Đã nhớ</button><button id="sau" ${hang.length < 2 ? 'disabled' : ''}>Tiếp theo</button></div><p><small>Chạm thẻ để lật. Trên máy tính: phím cách để lật, ← chưa nhớ, → đã nhớ. "Tiếp theo" chuyển thẻ này xuống cuối, không chấm nhớ hay quên.</small></p></div>`;
     const f = $('.flip', cho); lat(f, false);
     f.onclick = () => lat(f);
     $('.say', cho).onclick = () => noi(x.zh);
@@ -132,6 +132,7 @@ function manTungThe(box, ds, b) {
       else { quen.add(x); ghiNho(b.id, x.zh, 0); hang.splice(Math.min(hang.length, 3 + Math.floor(Math.random() * 3)), 0, x); }
       ve();
     };
+    $('#sau').onclick = () => { hang.push(hang.shift()); ve(); };
     $('#roi').onclick = () => tl(true); $('#chua').onclick = () => tl(false);
     phim = e => {
       if (e.key === ' ') { e.preventDefault(); lat(f); }
@@ -240,9 +241,9 @@ function trangChu() {
 }
 
 function trangBai(b, man) {
-  const ds = doc(b), rieng = cuaToi.includes(b);
+  const ds = doc(b), rieng = cuaToi.includes(b), cac = tatCa(), ke = cac[cac.indexOf(b) + 1];
   app.innerHTML = `<a class="back" href="#/">← Tất cả bài</a><div class="row" style="justify-content:space-between"><h1>${esc(b.ten)}</h1>${rieng ? `<a class="btn" href="#/soan/${b.id}">Sửa bài</a>` : ''}</div>
-  <nav aria-label="Cách học">${Object.entries(MAN).map(([k, [t]]) => `<a href="#/bai/${b.id}/${k}" ${k === man ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav><div id="man"></div>`;
+  <nav aria-label="Cách học">${Object.entries(MAN).map(([k, [t]]) => `<a href="#/bai/${b.id}/${k}" ${k === man ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav><div id="man"></div>${ke ? `<p class="ke"><a class="btn" href="#/bai/${ke.id}/${man}">Bài tiếp theo: ${esc(ke.ten)}</a></p>` : ''}`;
   MAN[man][1]($('#man'), ds, b);
 }
 
@@ -275,13 +276,15 @@ function trangSoan(b) {
   };
 }
 
+let baiCu;
 function di() {
   phim = null; synth?.cancel();
   const [, t, id, man] = location.hash.split('/'), b = tatCa().find(x => x.id === id);
   if (t === 'bai' && b) trangBai(b, Object.hasOwn(MAN, man) ? man : 'the');
   else if (t === 'soan' && (id === 'moi' || cuaToi.includes(b))) trangSoan(b);
   else trangChu();
-  if (!man) scrollTo(0, 0);
+  if (!man || id !== baiCu) scrollTo(0, 0);
+  baiCu = id;
 }
 addEventListener('hashchange', di);
 addEventListener('keydown', e => { if (phim && !e.ctrlKey && !e.altKey && !e.metaKey && !e.target.closest('select,input,textarea,a') && !(e.key === ' ' && e.target.closest('button:not(.flip)'))) phim(e); });

@@ -63,6 +63,8 @@ input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--acce
 .one .nghia{font-size:1.6rem}.one .py{font-size:1.2rem}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin-top:.8rem}
 .two>button{min-height:56px}
+#sau{grid-column:1/-1}
+.ke{margin-top:2rem}
 /* nối cặp */
 .col{display:grid;gap:.6rem;align-content:start}
 .col .it{width:100%;min-height:4.4rem;flex-direction:column;line-height:1.3}

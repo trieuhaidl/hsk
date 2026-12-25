@@ -212,6 +212,7 @@ const MAN = {the: ['Lật thẻ', manThe], tung: ['Từng thẻ', manTungThe], n
 
 /* ---------- Các trang ---------- */
 function trangChu() {
+  const cap = [...new Set(BAI_CO_SAN.map(b => b.nhom))], chon = cap.includes(cd.cap) ? cd.cap : cap[0];
   const o = b => {
     const ds = doc(b), n = ds.filter(x => nho[b.id]?.[x.zh] === 1).length;
     return `<li><a href="#/bai/${b.id}"><span class="big" lang="zh-CN">${esc([...(ds[0]?.zh || '')].slice(0, 2).join(''))}</span><span><b>${esc(b.ten)}</b><small>Đã nhớ ${n}/${ds.length}</small><progress max="${ds.length || 1}" value="${n}" aria-label="Đã nhớ"></progress></span></a></li>`;
@@ -219,7 +220,12 @@ function trangChu() {
   app.innerHTML = `<h1>Chọn bài học</h1><p>Mỗi lần mở bài, thẻ được xáo sang thứ tự khác, để bạn nhớ chữ và nghĩa chứ không nhớ vị trí.</p>
   <h2>Bài của tôi</h2>${cuaToi.length ? `<ul class="lessons">${cuaToi.map(o).join('')}</ul>` : '<p>Chưa có bài nào. Bạn có thể nhập từ vựng từ giáo trình đang học.</p>'}
   <div class="row"><a class="btn pri" href="#/soan/moi">Thêm bài</a><button id="xuat">Sao lưu</button><button id="nhap">Khôi phục</button><input type="file" id="tep" accept=".json,application/json" hidden></div>
-  <h2>Bài có sẵn</h2><ul class="lessons">${BAI_CO_SAN.map(o).join('')}</ul>`;
+  <h2 id="co-san">Bài có sẵn</h2><nav class="cap" aria-label="Cấp độ">${cap.map(c => `<button aria-pressed="${c === chon}">${c}</button>`).join('')}</nav>
+  <ul class="lessons">${BAI_CO_SAN.filter(b => b.nhom === chon).map(o).join('')}</ul>`;
+  for (const n of document.querySelectorAll('.cap button')) n.onclick = () => {
+    datCD('cap', n.textContent); const y = scrollY; trangChu(); scrollTo(0, y);
+    $('.cap [aria-pressed=true]').focus({preventScroll: true});
+  };
   $('#xuat').onclick = () => {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({bai: cuaToi, nho}, null, 1)], {type: 'application/json'}));
     a.download = 'tu-vung-tieng-trung.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
@@ -242,8 +248,8 @@ function trangChu() {
 
 function trangBai(b, man) {
   const ds = doc(b), rieng = cuaToi.includes(b), cac = tatCa(), ke = cac[cac.indexOf(b) + 1];
-  app.innerHTML = `<a class="back" href="#/">← Tất cả bài</a><div class="row" style="justify-content:space-between"><h1>${esc(b.ten)}</h1>${rieng ? `<a class="btn" href="#/soan/${b.id}">Sửa bài</a>` : ''}</div>
-  <nav aria-label="Cách học">${Object.entries(MAN).map(([k, [t]]) => `<a href="#/bai/${b.id}/${k}" ${k === man ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav><div id="man"></div>${ke ? `<p class="ke"><a class="btn" href="#/bai/${ke.id}/${man}">Bài tiếp theo: ${esc(ke.ten)}</a></p>` : ''}`;
+  app.innerHTML = `<a class="back" href="#/">← Tất cả bài${b.nhom ? ' · ' + b.nhom : ''}</a><div class="row" style="justify-content:space-between"><h1>${esc(b.ten)}</h1>${rieng ? `<a class="btn" href="#/soan/${b.id}">Sửa bài</a>` : ''}</div>
+  <nav aria-label="Cách học">${Object.entries(MAN).map(([k, [t]]) => `<a href="#/bai/${b.id}/${k}" ${k === man ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav><div id="man"></div>${ke ? `<p class="ke"><a class="btn" href="#/bai/${ke.id}/${man}">Bài tiếp theo: ${ke.nhom && ke.nhom !== b.nhom ? ke.nhom + ', ' : ''}${esc(ke.ten)}</a></p>` : ''}`;
   MAN[man][1]($('#man'), ds, b);
 }
 

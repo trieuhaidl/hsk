@@ -7,7 +7,7 @@ HTML, CSS, JS thuần, không cần build, không cần máy chủ xử lý. Ng�
 | `lessons.js` | Bài có sẵn. Mỗi dòng: chữ Trung \| pinyin \| nghĩa. Cụm từ và câu dùng dấu cách để ngăn từ. `nhom` là cấp (HSK 1 đến HSK 4, Cơ bản), trang chủ chia theo đó |
 | `app.js` | Lật thẻ, Từng thẻ, Nối cặp, Ghép câu, trộn nhiều bài, soạn bài, sao lưu |
 | `nghe.html`, `nghe.css`, `nghe.js` | Luyện nghe: tệp nghe lưu trong IndexedDB `tt-nghe` của máy, sóng âm, lặp câu. Lặp bằng luồng WAV ghép sẵn để vẫn chạy khi tắt màn hình, không điều khiển lặp bằng hẹn giờ |
-| Thư viện chung (cuối `nghe.js`) | Đồng bộ bài nghe giữa các máy qua `nghe.desk.ap.vn`, mỗi máy nhập mã một lần. Mã chỉ lưu trên máy, không ghi vào kho này |
+| Thư viện chung (cuối `nghe.js`) | Đồng bộ bài nghe giữa các máy qua `nghe.desk.ap.vn`, không cần mã (người dùng chọn bỏ mã 25/12/2026). Ai mở app cũng nghe, thêm, xóa được; bài xóa còn giữ trên máy chủ |
 | `nghe-chu.js` | Chia câu theo khoảng lặng, khớp chữ với tiếng |
 | `sw.js` | Chạy offline. Thêm tệp mới thì ghi vào `FILES` và tăng số ở `CACHE` |
 

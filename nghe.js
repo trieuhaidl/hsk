@@ -65,7 +65,7 @@ async function them(tep, muc = '') {
 function veDs() {
   const q = $('#tim').value.trim().toLowerCase(), nhom = [...new Set([...cac.map(b => b.nhom), ...MUC_SAN])].sort(soSanh), mo = new Set(doc('tt-nghe-mo', []));
   $('#tim').hidden = cac.length < 6;
-  $('#ds').innerHTML = cac.length ? '' : '<p>Chưa có bài nào. Bấm Thêm tệp nghe hoặc Thêm cả thư mục. Máy đã kết nối Thư viện chung thì tệp tự lên máy chủ, các máy khác sẽ thấy.</p>';
+  $('#ds').innerHTML = cac.length ? '' : '<p>Chưa có bài nào. Bấm Thêm tệp nghe hoặc Thêm cả thư mục. Tệp tự lên máy chủ, mở app ở máy khác là thấy.</p>';
   for (const n of nhom) {
     const ds = cac.filter(b => b.nhom === n && (!q || (b.nhom + ' ' + b.ten).toLowerCase().includes(q)));
     if (!ds.length && (q || !MUC_SAN.includes(n))) continue;
@@ -223,7 +223,7 @@ async function moBai(b, tuPhat) {
   $('#phat').hidden = false; $('#ten').textContent = b.ten; $('#tt').textContent = 'Đang phân tích sóng âm…'; $('#boAB').hidden = true;
   ghi('tt-nghe-cuoi', b.id); veDs(); khopChu();
   let f; try { f = await lam('readonly', (k, t) => t.get(b.id)); } catch {}
-  if (!f && b.tren && MA()) {
+  if (!f && b.tren) {
     if (lan === luotTai) $('#tt').textContent = 'Đang tải bài từ thư viện chung…';
     try { f = await taiVe(b); if (lan === luotTai) $('#tt').textContent = 'Đang phân tích sóng âm…'; }
     catch (e) { if (lan === luotTai) { $('#tt').textContent = 'Không tải được bài này: ' + e.message; nay = null; } return; }
@@ -423,7 +423,7 @@ $('#hopBai').onclose = async () => {
   try { await luuBai(nay); } catch { toast('Không lưu được.'); }
 };
 $('#xoaBai').onclick = async () => {
-  if (!confirm(`Xóa bài "${nay.ten}" ${MA() && nay.tren ? 'khỏi thư viện chung và mọi máy' : 'khỏi máy này'}? Tệp gốc bạn đã chọn không bị ảnh hưởng.`)) return;
+  if (!confirm(`Xóa bài "${nay.ten}" khỏi mọi máy? Tệp gốc bạn đã chọn không bị ảnh hưởng.`)) return;
   const b = nay; $('#hopBai').close('huy');
   try { await lam('readwrite', (k, t) => { t.delete(b.id); return k.delete(b.id); }); } catch { return toast('Không xóa được.'); }
   if (b.tren) { ghi('tt-nghe-xoa', [...doc('tt-nghe-xoa', []), b.id]); henDongBo(); }
@@ -435,13 +435,12 @@ function boBai(b) {                // gỡ bài khỏi danh sách, đóng trình
   luotTai++; db = null; $('#thanhDB').hidden = true; audio.pause(); nay = null; audio.removeAttribute('src'); $('#phat').hidden = true; location.hash = '';
 }
 
-/* ---------- Thư viện chung: tệp nằm trên máy chủ, máy nào nhập mã thì thấy ---------- */
+/* ---------- Thư viện chung: tệp nằm trên máy chủ, mở app ở máy nào cũng thấy ---------- */
 const MAY_CHU = location.hostname === 'localhost' ? 'http://localhost:8790' : 'https://nghe.desk.ap.vn';
-const MA = () => doc('tt-nghe-ma', '');
 let dangDB = false, dbLai = false, henDB;
-async function goi(cach, duong, than, ma = MA()) {
+async function goi(cach, duong, than) {
   let r;
-  try { r = await fetch(MAY_CHU + duong, {method: cach, body: than, headers: {Authorization: 'Bearer ' + ma}, cache: 'no-store'}); }
+  try { r = await fetch(MAY_CHU + duong, {method: cach, body: than, cache: 'no-store'}); }
   catch { throw new Error('không kết nối được máy chủ'); }
   if (r.ok) return r;
   const e = new Error((await r.json().catch(() => ({}))).loi || 'máy chủ báo lỗi ' + r.status); e.ma = r.status; throw e;
@@ -453,10 +452,8 @@ async function taiVe(b) {
 }
 const KHO_TRONG = 'kho chưa có bài nào';
 const baoDB = s => $('#ttChung').textContent = s;
-function veChung() { const co = !!MA(); $('#coMa').hidden = !co; $('#chuaMa').hidden = co; if (!co) baoDB('chưa kết nối'); }
-function henDongBo() { if (!MA()) return; clearTimeout(henDB); henDB = setTimeout(dongBo, 800); }
+function henDongBo() { clearTimeout(henDB); henDB = setTimeout(dongBo, 800); }
 async function dongBo() {
-  if (!MA()) return;
   if (dangDB) { dbLai = true; return; }
   dangDB = true; let hong = 0, loi = '';
   try {
@@ -495,22 +492,14 @@ async function dongBo() {
         await goi('PUT', '/bai/' + b.id, JSON.stringify({ten: b.ten, goc: b.goc, nhom: b.nhom, chu: b.chu, loai: b.loai, sua}));
         b.tren = 1;
         if (cac.includes(b)) await lam('readwrite', k => k.put(b)); else await goi('DELETE', '/bai/' + b.id);   // vừa bị xóa trong lúc đưa lên
-      } catch (e) { if (!e.ma || e.ma === 401 || e.ma === 507) throw e; hong++; loi = e.message; }
+      } catch (e) { if (!e.ma || e.ma === 507) throw e; hong++; loi = e.message; }
     }
     baoDB(hong ? `${hong} bài chưa đưa lên được: ${loi}` : cac.length ? `đã đồng bộ ${cac.length} bài` : KHO_TRONG);
   } catch (e) {
-    if (e.ma === 401) { localStorage.removeItem('tt-nghe-ma'); veChung(); baoDB('mã không còn đúng, hãy nhập lại'); $('#chung').open = true; }
-    else baoDB('chưa đồng bộ được: ' + (e.message || 'lỗi lưu trên máy'));
+    baoDB('chưa đồng bộ được: ' + (e.message || 'lỗi lưu trên máy'));
   }
   dangDB = false; if (dbLai) { dbLai = false; henDongBo(); }
 }
-$('#chuaMa').onsubmit = async e => {
-  e.preventDefault(); const ma = $('#oMa').value.toLowerCase().replace(/[^a-z0-9]/g, '');
-  if (ma.length < 8) return baoDB('mã chưa đủ');
-  baoDB('đang kết nối…');
-  try { await goi('GET', '/ds', undefined, ma); } catch (x) { return baoDB(x.message); }
-  ghi('tt-nghe-ma', ma); $('#oMa').value = ''; veChung(); dongBo();
-};
 $('#dbNgay').onclick = dongBo;
 $('#taiHet').onclick = async () => {
   if (!cac.length) return baoDB(KHO_TRONG);
@@ -519,7 +508,6 @@ $('#taiHet').onclick = async () => {
   catch (e) { baoDB('tải về bị dừng: ' + e.message); }
   $('#taiHet').disabled = false;
 };
-$('#ngat').onclick = () => { if (confirm('Ngắt máy này khỏi thư viện chung? Các bài đã tải về vẫn còn.')) { localStorage.removeItem('tt-nghe-ma'); veChung(); } };
 addEventListener('online', henDongBo);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) henDongBo(); });
 /* Một lần trên mỗi máy: bài thêm trước khi có mục sẵn được chia theo thư mục và đợt tải, người dùng xem rồi lưu */
@@ -584,7 +572,7 @@ veNut();
   try { cac = await lam('readonly', k => k.getAll()); } catch { toast('Trình duyệt chặn bộ nhớ nên không lưu được bài nghe. Hãy tắt chế độ ẩn danh.'); }
   xep(); veDs();
   if (!location.hash && !diDong.matches) { const c = cac.find(b => b.id === doc('tt-nghe-cuoi', '')); if (c) history.replaceState(null, '', '#' + c.id); }
-  veChung(); if (!MA() && !cac.length) $('#chung').open = true;
+  localStorage.removeItem('tt-nghe-ma');   // bản trước cần mã
   di(false); hoiXep(); dongBo();
 })();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

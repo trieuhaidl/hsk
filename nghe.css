@@ -6,7 +6,6 @@
 #tim{width:100%;margin-bottom:.5rem}
 #ds a{display:flex;align-items:center;min-height:44px;padding:.35rem .6rem;border-radius:9px;color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
 #ds a small{flex:none;margin-left:auto;padding-left:.6rem}#ds a[aria-current] small{color:inherit}
-#chuaMa input{margin-bottom:.6rem}
 #ds a:hover{background:var(--bg)}
 #ds a[aria-current]{background:var(--accent);color:var(--on);font-weight:700}
 .dau{justify-content:space-between;flex-wrap:nowrap}.dau button{flex:none}

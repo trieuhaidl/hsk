@@ -40,6 +40,8 @@ dialog::backdrop{background:#0008}
 dialog h2{margin-top:0}
 dialog small{display:block;margin-top:.6rem}
 #oVi{min-height:7rem}
+#cacDot label{display:grid;grid-template-columns:1fr auto;gap:.3rem 1rem;align-items:center;padding:.6rem 0;border-top:1px solid var(--line);font-weight:400;overflow-wrap:anywhere}#cacDot small{margin:0}
+@media(max-width:480px){#cacDot label{grid-template-columns:1fr}}
 @media(max-width:760px){
   .nghe{display:block;padding-bottom:calc(6.5rem + env(safe-area-inset-bottom))}
   #veDs{display:inline-block}

@@ -81,8 +81,13 @@
   <div class="row"><button class="pri" value="luu">Lưu</button><button value="huy" formnovalidate>Hủy</button><button type="button" id="taiChu">Tải chữ về tệp</button></div></form></dialog>
 <dialog id="hopBai"><form method="dialog"><h2>Sửa bài</h2>
   <label for="oTen">Tên bài</label><input id="oTen" maxlength="120">
-  <label for="oNhom">Nhóm, ví dụ HSK 4</label><input id="oNhom" maxlength="80" list="cacNhom"><datalist id="cacNhom"></datalist>
+  <label for="oNhom">Mục, ví dụ HSK 4 - Quyển 1</label><input id="oNhom" maxlength="80" list="cacNhom"><datalist id="cacNhom"></datalist>
   <div class="row"><button class="pri" value="luu">Lưu</button><button value="huy">Hủy</button><button type="button" id="xoaBai">Xóa bài</button></div></form></dialog>
+<dialog id="hopNhom"><form method="dialog"><h2>Đặt tên mục</h2><p id="ttNhom"></p>
+  <label for="oMuc">Tên mục, ví dụ HSK 4 - Quyển 1</label><input id="oMuc" maxlength="80" list="cacNhom">
+  <div class="row"><button class="pri" value="luu">Lưu</button><button value="huy">Để sau</button></div></form></dialog>
+<dialog id="hopXep"><form method="dialog"><h2>Xếp bài nghe vào mục</h2><p>Kiểm tra từng đợt bài đã thêm rồi bấm Lưu.</p><div id="cacDot"></div>
+  <div class="row"><button class="pri" value="luu">Lưu</button><button value="huy">Để sau</button></div></form></dialog>
 <div id="toast" role="status"></div>
 <noscript>Ứng dụng cần bật JavaScript.</noscript>
 <script src="nghe-chu.js"></script>

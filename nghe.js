@@ -29,15 +29,17 @@ async function lam(che, viec) {    // một giao dịch trên cả hai kho, tr�
     t.oncomplete = () => ok(q?.result); t.onerror = t.onabort = () => loi(t.error);
   });
 }
+const MUC_SAN = ['HSK 4 - Quyển 1', 'HSK 4 - Quyển 2'];   // các mục luôn hiện, kể cả khi chưa có bài
+let mucThem = '';                  // mục đang bấm "Thêm tệp vào mục"
 let cac = [];                      // {id, ten, nhom, co, chu}
 const xep = () => cac.sort((a, b) => soSanh(a.nhom, b.nhom) || soSanh(a.ten, b.ten));
 const luuBai = b => lam('readwrite', k => k.put(b));
 
-async function them(tep) {
+async function them(tep, muc = '') {
   const moi = [...tep], am = moi.filter(f => LA_AUDIO.test(f.name) || (/^audio\//.test(f.type) && !/\.txt$/i.test(f.name)));
   const chu = moi.filter(f => /\.txt$/i.test(f.name));
-  const tach = f => { const p = (f.webkitRelativePath || f.name).split('/'), n = p.pop(); if (p.length > 1) p.shift(); return {nhom: p.join(' / '), ten: n.replace(/\.[^.]+$/, '')}; };
-  let so = 0, bo = 0, cuoi;
+  const tach = f => { const p = (f.webkitRelativePath || f.name).split('/'), n = p.pop(); if (p.length > 1) p.shift(); return {nhom: muc || p.join(' / '), ten: n.replace(/\.[^.]+$/, '')}; };
+  let so = 0, bo = 0, cuoi; const le = [];
   try {
     for (const f of am) {
       const {nhom, ten} = tach(f);
@@ -46,7 +48,7 @@ async function them(tep) {
       const b = {id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), ten, goc: ten, nhom, co: f.size, chu: ''};
       const du = new Blob([await f.arrayBuffer()], {type: f.type || 'audio/mpeg'});
       await lam('readwrite', (k, t) => { t.put(du, b.id); return k.put(b); });
-      cac.push(b); so++; cuoi = b;
+      cac.push(b); so++; cuoi = b; if (!nhom) le.push(b);
     }
     for (const f of chu) {
       const {ten} = tach(f), b = cac.find(x => x.goc === ten || x.ten === ten);
@@ -56,18 +58,21 @@ async function them(tep) {
   } catch (e) { toast(e?.name === 'QuotaExceededError' ? `Máy hết chỗ lưu. Đã thêm ${so} bài.` : 'Không lưu được tệp: ' + (e?.message || 'trình duyệt chặn bộ nhớ')); }
   xep(); veDs();
   if (so === 1 && am.length === 1) location.hash = cuoi.id;
+  else if (le.length) hoiMuc(le, '');
   navigator.storage?.persist?.();
 }
 function veDs() {
-  const q = $('#tim').value.trim().toLowerCase(), nhom = [...new Set(cac.map(b => b.nhom))], mo = new Set(doc('tt-nghe-mo', []));
+  const q = $('#tim').value.trim().toLowerCase(), nhom = [...new Set([...cac.map(b => b.nhom), ...MUC_SAN])].sort(soSanh), mo = new Set(doc('tt-nghe-mo', []));
   $('#tim').hidden = cac.length < 6;
   $('#ds').innerHTML = cac.length ? '' : '<p>Chưa có bài nào. Chọn tệp nghe có sẵn trong máy, ví dụ tệp mp3 của giáo trình. Tệp chỉ lưu trên máy này, không gửi đi đâu.</p>';
   for (const n of nhom) {
     const ds = cac.filter(b => b.nhom === n && (!q || (b.nhom + ' ' + b.ten).toLowerCase().includes(q)));
-    if (!ds.length) continue;
+    if (!ds.length && (q || !MUC_SAN.includes(n))) continue;
     const d = document.createElement('details'); d.className = 'nhom';
-    d.open = !!q || nhom.length === 1 || mo.has(n) || nay?.nhom === n;
-    d.innerHTML = `<summary><b>${esc(n || 'Chưa xếp nhóm')}</b> <small>${ds.length} bài</small></summary>${ds.map(b => `<a href="#${b.id}" ${b === nay ? 'aria-current="true"' : ''}>${esc(b.ten)}</a>`).join('')}`;
+    d.open = !!q || !ds.length || !cac.some(b => b.nhom !== n) || mo.has(n) || nay?.nhom === n;
+    d.innerHTML = `<summary><b>${esc(n || 'Chưa xếp mục')}</b> <small>${ds.length} bài</small></summary><div class="row">${n ? '<label class="btn themMuc" for="tep">Thêm tệp vào mục</label>' : ''}${ds.length ? `<button class="datMuc">${n ? 'Đổi tên mục' : 'Đặt tên mục'}</button>` : ''}</div>${ds.map(b => `<a href="#${b.id}" ${b === nay ? 'aria-current="true"' : ''}>${esc(b.ten)}</a>`).join('')}`;
+    d.querySelector('.themMuc')?.addEventListener('click', () => mucThem = n);
+    if (ds.length) d.querySelector('.datMuc').onclick = () => hoiMuc(cac.filter(b => b.nhom === n), n);
     d.ontoggle = () => { if (q) return; const m = new Set(doc('tt-nghe-mo', [])); d.open ? m.add(n) : m.delete(n); ghi('tt-nghe-mo', [...m]); };
     $('#ds').append(d);
   }
@@ -389,11 +394,23 @@ $('#lap').onchange = e => dat('lap', +e.target.value); $('#nghi').onchange = e =
 for (const [o, k] of [['lapBai', 'lapBai'], ['dungCau', 'dungCau'], ['hienZh', 'zh'], ['hienVi', 'vi'], ['motCau', 'mot']]) $('#' + o).onchange = e => dat(k, e.target.checked);
 let hen; for (const [o, so] of [['nhay', v => v.toFixed(2)], ['lang', v => v + ' ms']]) $('#' + o).oninput = e => { const v = +e.target.value; $('#' + o + 'V').textContent = so(v); luuVT(nay.id, {[o]: v}); clearTimeout(hen); hen = setTimeout(chiaLai, 200); };
 $('#tim').oninput = veDs;
-$('#tep').onchange = $('#thuMuc').onchange = async e => { const f = [...e.target.files]; await them(f); e.target.value = ''; };
+$('#tep').onchange = $('#thuMuc').onchange = async e => { const f = [...e.target.files]; const m = e.target.id === 'tep' ? mucThem : ''; mucThem = ''; await them(f, m); e.target.value = ''; };
+$('#tep').parentNode.onclick = e => { if (e.target.id !== 'tep') mucThem = ''; };
 $('#lThuMuc').hidden = /Android|iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files.length) them(e.dataTransfer.files); });
 
-$('#suaBai').onclick = () => { $('#oTen').value = nay.ten; $('#oNhom').value = nay.nhom; $('#cacNhom').innerHTML = [...new Set(cac.map(b => b.nhom))].filter(Boolean).map(n => `<option value="${esc(n)}">`).join(''); $('#hopBai').returnValue = ''; $('#hopBai').showModal(); };
+const goiY = () => $('#cacNhom').innerHTML = [...new Set([...MUC_SAN, ...cac.map(b => b.nhom)])].filter(Boolean).map(n => `<option value="${esc(n)}">`).join('');
+$('#suaBai').onclick = () => { $('#oTen').value = nay.ten; $('#oNhom').value = nay.nhom; goiY(); $('#hopBai').returnValue = ''; $('#hopBai').showModal(); };
+let xepMuc = [];                    // các bài đang chờ đặt tên mục
+function hoiMuc(ds, ten) {
+  xepMuc = ds; goiY(); $('#ttNhom').textContent = `${ds.length} bài sẽ nằm chung trong mục này.`; $('#oMuc').value = ten;
+  $('#hopNhom').returnValue = ''; $('#hopNhom').showModal(); $('#oMuc').select();
+}
+$('#hopNhom').onclose = async () => {
+  const n = $('#oMuc').value.trim(); if ($('#hopNhom').returnValue !== 'luu' || !n) return;
+  xepMuc.forEach(b => b.nhom = n); ghi('tt-nghe-mo', [...new Set([...doc('tt-nghe-mo', []), n])]); xep(); veDs();
+  try { await lam('readwrite', k => { xepMuc.forEach(b => k.put(b)); }); toast(`Đã xếp ${xepMuc.length} bài vào mục ${n}.`); } catch { toast('Không lưu được tên mục.'); }
+};
 $('#hopBai').onclose = async () => {
   if ($('#hopBai').returnValue !== 'luu') return;
   nay.ten = $('#oTen').value.trim() || nay.ten; nay.nhom = $('#oNhom').value.trim(); $('#ten').textContent = nay.ten; xep(); veDs();
@@ -405,6 +422,33 @@ $('#xoaBai').onclick = async () => {
   try { await lam('readwrite', (k, t) => { t.delete(b.id); return k.delete(b.id); }); } catch { return toast('Không xóa được.'); }
   luotTai++; db = null; $('#thanhDB').hidden = true; audio.pause(); nay = null; audio.removeAttribute('src'); cac = cac.filter(x => x !== b); localStorage.removeItem('tt-nghe:' + b.id);
   $('#phat').hidden = true; veDs(); location.hash = '';
+};
+/* Một lần trên mỗi máy: bài thêm trước khi có mục sẵn được chia theo thư mục và đợt tải, người dùng xem rồi lưu */
+let dot = [];
+function hoiXep() {
+  if (doc('tt-nghe-xep', 0)) return;
+  const luc = b => parseInt(b.id.slice(0, 8), 36), cu = cac.filter(b => !MUC_SAN.includes(b.nhom)).sort((a, b) => luc(a) - luc(b));
+  if (!cu.length) return ghi('tt-nghe-xep', 1);
+  dot = [];
+  for (const b of cu) {
+    const d = dot.filter(x => x.nhom === b.nhom).pop();
+    if (d && luc(b) - d.cuoi < 120000) { d.ds.push(b); d.cuoi = luc(b); } else dot.push({nhom: b.nhom, ds: [b], dau: luc(b), cuoi: luc(b)});
+  }
+  let cat = dot.length, xa = -1;
+  for (let i = 1; i < dot.length; i++) if (dot[i].dau - dot[i - 1].cuoi > xa) { xa = dot[i].dau - dot[i - 1].cuoi; cat = i; }
+  const so = n => { const t = n.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(); return /(quyen|tap|book|vol|q)[ ._-]*2|下/.test(t) ? 1 : /(quyen|tap|book|vol|q)[ ._-]*1|上/.test(t) ? 0 : null; };
+  $('#cacDot').innerHTML = dot.map((d, i) => {
+    d.ds.sort((a, b) => soSanh(a.ten, b.ten)); const k = so(d.nhom) ?? (i >= cat ? 1 : 0), h = new Date(d.dau);
+    return `<label><span><b>${d.nhom ? esc(d.nhom) + ', ' : ''}${d.ds.length} bài</b><small>${esc(d.ds[0].ten)}${d.ds.length > 1 ? ' đến ' + esc(d.ds.at(-1).ten) : ''}, thêm lúc ${h.getHours()}:${String(h.getMinutes()).padStart(2, '0')}</small></span><select>${MUC_SAN.map((m, j) => `<option ${j === k ? 'selected' : ''}>${m}</option>`).join('')}<option value="">Giữ nguyên</option></select></label>`;
+  }).join('');
+  $('#hopXep').returnValue = ''; $('#hopXep').showModal();
+}
+$('#hopXep').onclose = async () => {
+  if ($('#hopXep').returnValue !== 'luu') return;
+  const doi = [];
+  $$('#cacDot select').forEach((o, i) => { if (o.value) dot[i].ds.forEach(b => { b.nhom = o.value; doi.push(b); }); });
+  xep(); veDs();
+  try { await lam('readwrite', k => { doi.forEach(b => k.put(b)); }); ghi('tt-nghe-xep', 1); toast(`Đã xếp ${doi.length} bài.`); } catch { toast('Không lưu được tên mục.'); }
 };
 const doiBai = d => { const b = cac[cac.indexOf(nay) + d]; if (b) location.hash = b.id; };
 
@@ -432,7 +476,7 @@ veNut();
   try { cac = await lam('readonly', k => k.getAll()); } catch { toast('Trình duyệt chặn bộ nhớ nên không lưu được bài nghe. Hãy tắt chế độ ẩn danh.'); }
   xep(); veDs();
   if (!location.hash && !diDong.matches) { const c = cac.find(b => b.id === doc('tt-nghe-cuoi', '')); if (c) history.replaceState(null, '', '#' + c.id); }
-  di(false);
+  di(false); hoiXep();
 })();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 }

@@ -440,8 +440,13 @@ const MAY_CHU = location.hostname === 'localhost' ? 'http://localhost:8790' : 'h
 let dangDB = false, dbLai = false, henDB;
 async function goi(cach, duong, than) {
   let r;
-  try { r = await fetch(MAY_CHU + duong, {method: cach, body: than, cache: 'no-store'}); }
-  catch { throw new Error('không kết nối được máy chủ'); }
+  // gửi dồn dập thì nginx từ chối tạm (503, trình duyệt thấy như mất mạng): chờ rồi thử lại
+  for (const cho of [1500, 4000, 0]) {
+    r = await fetch(MAY_CHU + duong, {method: cach, body: than, cache: 'no-store'}).catch(() => null);
+    if (r && r.status !== 503) break;
+    if (cho) await new Promise(x => setTimeout(x, cho));
+  }
+  if (!r) throw new Error('không kết nối được máy chủ');
   if (r.ok) return r;
   const e = new Error((await r.json().catch(() => ({}))).loi || 'máy chủ báo lỗi ' + r.status); e.ma = r.status; throw e;
 }
@@ -482,6 +487,7 @@ async function dongBo() {
     const gui = cac.filter(b => !coXa.has(b.id) || (b.sua || 0) > (coXa.get(b.id).sua || 0));
     for (const [i, b] of gui.entries()) {
       baoDB(`đang đưa lên ${i + 1}/${gui.length}`);
+      if (i) await new Promise(x => setTimeout(x, 200));   // mỗi bài tốn 4 yêu cầu, máy chủ cho 20 mỗi giây
       try {
         if (!cac.includes(b)) continue;
         if (!coXa.has(b.id)) {

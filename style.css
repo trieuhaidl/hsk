@@ -70,9 +70,11 @@ input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--acce
 .face .zh{font-size:2.1rem}.face .py{color:var(--red)}
 .face.vi .py{color:#c9f2e2}.face .nghia{font-size:1.15rem;font-weight:700;line-height:1.35}
 .dai .zh,.grid .zh.lon{font-size:1.5rem}
-.say{position:absolute;right:.3rem;bottom:.3rem;width:44px;padding:0;border:0;background:none;color:var(--muted)}
-.card:has(.flip.on .face.vi:last-child) .say,.card:has(.flip:not(.on) .face.vi:first-child) .say{color:#fff}
-.say svg{width:20px;height:20px}
+.say,.danh{position:absolute;right:.3rem;bottom:.3rem;width:44px;padding:0;border:0;background:none;color:var(--muted)}
+.card:has(.flip.on .face.vi:last-child)>:is(.say,.danh),.card:has(.flip:not(.on) .face.vi:first-child)>:is(.say,.danh){color:#fff}
+.danh{right:auto;left:.3rem}.danh[aria-pressed=true]{color:var(--red)}.danh[aria-pressed=true] path{fill:currentColor}
+.say svg,.danh svg{width:20px;height:20px}
+.onlai{margin-top:.75rem}
 .one{max-width:34rem;margin:0 auto}
 .one .flip{min-height:min(19rem,45vh)}
 .one .zh{font-size:clamp(2.2rem,11vw,4rem)}.one.cau .zh{font-size:clamp(1.7rem,7vw,2.5rem)}

@@ -28,6 +28,29 @@ function computeSegs(r, sens, minSilMs) {
   segs[segs.length - 1].e = Math.max(segs[segs.length - 1].e, dur);
   return segs;
 }
+// Bài nghe thường đọc bài khóa trước, nghỉ dài, rồi đọc từng từ mới. Trả về giây bắt đầu phần từ vựng:
+// 0 = cả tệp là từ vựng, -1 = không có phần từ vựng.
+function timTuVung(r, fr = FR) {
+  const o = [], n = r.length, x = Float32Array.from(r).sort(), p = q => x[Math.floor(q * (n - 1))];
+  const nguong = p(.05) + (p(.98) - p(.05)) * .06, lang = Math.round(.3 / fr);
+  for (let i = 0; i < n;) {        // các tiếng cách nhau từ 0,3 giây
+    if (r[i] < nguong) { i++; continue; }
+    let l = i; for (let j = i; j < n && j - l <= lang; j++) if (r[j] >= nguong) l = j;
+    if ((l - i) * fr >= .1) o.push({s: i * fr, e: (l + 1) * fr});
+    i = l + 1;
+  }
+  const giua = a => [...a].sort((a, b) => a - b)[a.length >> 1], nghi = o.slice(1).map((d, i) => d.s - o[i].e);   // nghi[i]: trước tiếng i + 1
+  if (o.length < 6 || nghi.filter(g => g > 4.5).length > 2) return -1;   // nhiều lần chừa thời gian làm bài: bài tập nghe
+  let tot = -1, dai = 1.45;
+  for (let i = 3; i <= o.length - 3; i++) {
+    const d = o.slice(i).map(g => g.e - g.s), k = nghi.slice(i);
+    if (nghi[i - 1] > dai && (giua(d) <= 1.05 && Math.max(...d) <= 2 || nghi[i - 1] > 2.1 && Math.max(...d) <= 1.5) && giua(k) >= .8 && k.filter(g => g >= .7).length >= k.length * .75) { dai = nghi[i - 1]; tot = i; }
+  }
+  // phần đầu cũng nghỉ dài và ít tiếng, không phải lời nói liền: cả tệp là từ vựng
+  const dau = tot < 0 ? o : o.slice(0, tot), coTieng = dau.reduce((a, g) => a + g.e - g.s, 0) / (dau.at(-1).e - dau[0].s);
+  if (o.length >= 12 && coTieng <= .54 && giua(nghi.slice(0, dau.length - 1)) >= 1.17) return 0;
+  return tot < 0 ? -1 : Math.max(0, o[tot].s - .15);
+}
 // Dòng chữ được gắn với câu audio theo 3 cách (ưu tiên từ trên xuống):
 //  1. 'sync' : chữ có mốc thời gian [mm:ss.cc] (đồng bộ bằng tay)  -> chính xác
 //  2. 'count': số dòng/câu chữ bằng đúng số câu audio                -> gắn 1:1

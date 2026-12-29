@@ -11,9 +11,15 @@ let toastT;
 function toast(s) { $('#toast').textContent = s; clearTimeout(toastT); toastT = setTimeout(() => $('#toast').textContent = '', 6000); }
 const doc = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const ghi = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-const S = {tocDo: 1, lap: 1, nghi: 0, lapBai: false, dungCau: false, zh: true, vi: true, mot: false, phong: diDong.matches ? 10 : 20, ...doc('tt-nghe', {})};
+const S = {tocDo: 1, lap: 1, nghi: 0, lapBai: false, dungCau: false, zh: true, vi: true, mot: false, phan: 'khoa', phong: diDong.matches ? 10 : 20, ...doc('tt-nghe', {})};
 const luuS = () => ghi('tt-nghe', S);
 const viTri = id => doc('tt-nghe:' + id, {}), luuVT = (id, o) => ghi('tt-nghe:' + id, {...viTri(id), ...o});
+/* Mỗi tệp thường có bài khóa rồi tới từ vựng. Điểm chia (giây): tự đặt > đo sẵn > tự tính khi mở. 0 = toàn từ vựng, -1 = không có từ vựng */
+const PHAN = {khoa: 'Bài khóa', tu: 'Từ vựng', ca: 'Cả bài'};
+if (!Object.hasOwn(PHAN, S.phan)) S.phan = 'khoa';
+const mocCua = b => viTri(b.id).moc ?? MOC_SAN[b.goc + '|' + b.co] ?? viTri(b.id).tuMoc;
+const coPhan = b => { const m = mocCua(b); return m === undefined || S.phan === 'ca' || (S.phan === 'tu' ? m !== -1 : m !== 0); };
+const khoaT = () => S.phan === 'ca' ? 't' : 't_' + S.phan;   // chỗ đang nghe nhớ riêng từng phần
 
 /* ---------- Kho bài: bản ghi và tệp nằm trong IndexedDB của máy này ---------- */
 let khoP;
@@ -53,7 +59,7 @@ async function them(tep, muc = '') {
     }
     for (const f of chu) {
       const {ten} = tach(f), b = cac.find(x => x.goc === ten || x.ten === ten);
-      if (b) { b.chu = (await f.text()).trim(); await luuBai(b); if (nay === b) { txtRaw = b.chu; khopChu(); } }
+      if (b) { b.chu = (await f.text()).trim(); await luuBai(b); if (nay === b) { txtRaw = chuCua(b); khopChu(); } }
     }
     toast(so ? `Đã thêm ${so} bài.${bo ? ` Bỏ qua ${bo} bài đã có.` : ''}` : bo ? 'Các bài này đã có trong danh sách.' : chu.length ? 'Đã đọc tệp chữ.' : 'Không thấy tệp nghe nào (mp3, m4a, wav, ogg, flac, aac, opus).');
   } catch (e) { toast(e?.name === 'QuotaExceededError' ? `Máy hết chỗ lưu. Đã thêm ${so} bài.` : 'Không lưu được tệp: ' + (e?.message || 'trình duyệt chặn bộ nhớ')); }
@@ -67,13 +73,14 @@ function veDs() {
   $('#tim').hidden = cac.length < 6;
   $('#ds').innerHTML = cac.length ? '' : '<p>Chưa có bài nào. Bấm Thêm tệp nghe hoặc Thêm cả thư mục. Tệp tự lên máy chủ, mở app ở máy khác là thấy.</p>';
   for (const n of nhom) {
-    const ds = cac.filter(b => b.nhom === n && (!q || (b.nhom + ' ' + b.ten).toLowerCase().includes(q)));
+    const ds = cac.filter(b => b.nhom === n && coPhan(b) && (!q || (b.nhom + ' ' + b.ten).toLowerCase().includes(q)));
     if (!ds.length && (q || !MUC_SAN.includes(n))) continue;
+    const rong = !cac.some(b => b.nhom === n);
     const d = document.createElement('details'); d.className = 'nhom';
-    d.open = !!q || !ds.length || !cac.some(b => b.nhom !== n) || mo.has(n) || nay?.nhom === n;
-    d.innerHTML = `<summary><b>${esc(n || 'Chưa xếp mục')}</b> <small>${ds.length} bài</small></summary><div class="row">${n ? '<label class="btn themMuc" for="tep">Thêm tệp vào mục</label>' : ''}${ds.length ? `<button class="datMuc">${n ? 'Đổi tên mục' : 'Đặt tên mục'}</button>` : ''}</div>${ds.map(b => `<a href="#${b.id}" ${b === nay ? 'aria-current="true"' : ''}>${esc(b.ten)}${b.thieu ? '<small>chưa tải về</small>' : ''}</a>`).join('')}`;
+    d.open = !!q || rong || !cac.some(b => b.nhom !== n) || mo.has(n) || nay?.nhom === n;
+    d.innerHTML = `<summary><b>${esc(n || 'Chưa xếp mục')}</b> <small>${ds.length} bài</small></summary><div class="row">${n ? '<label class="btn themMuc" for="tep">Thêm tệp vào mục</label>' : ''}${!rong ? `<button class="datMuc">${n ? 'Đổi tên mục' : 'Đặt tên mục'}</button>` : ''}</div>${ds.map(b => `<a href="#${b.id}" ${b === nay ? 'aria-current="true"' : ''}>${esc(b.ten)}${b.thieu ? '<small>chưa tải về</small>' : ''}</a>`).join('')}`;
     d.querySelector('.themMuc')?.addEventListener('click', () => mucThem = n);
-    if (ds.length) d.querySelector('.datMuc').onclick = () => hoiMuc(cac.filter(b => b.nhom === n), n);
+    if (!rong) d.querySelector('.datMuc').onclick = () => hoiMuc(cac.filter(b => b.nhom === n), n);
     d.ontoggle = () => { if (q) return; const m = new Set(doc('tt-nghe-mo', [])); d.open ? m.add(n) : m.delete(n); ghi('tt-nghe-mo', [...m]); };
     $('#ds').append(d);
   }
@@ -88,6 +95,7 @@ const audio = new Audio(); audio.preload = 'auto';
 audio.preservesPitch = audio.webkitPreservesPitch = true;
 try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
 const TRAN = 100e6;                // luồng ghép tối đa khoảng 100 MB mỗi khúc
+let urlTep = null, pcmCa = null, rmsCa = null, durCa = 0, lech = 0;   // cả tệp; pcm, rms, dur, urlGoc là phần đang nghe, bắt đầu từ giây lech
 let nay = null, urlGoc = null, pcm = null, sr = 24000, chuan = 1, luotTai = 0, doi = 0;
 let ab = null, keo = null, cau = 0, xongCau = null, lanThu = 1, truocDo = 0, db = null;
 let kh = {khoa: '', ds: null, url: null, het: true}, cho = null, can = true;
@@ -197,7 +205,7 @@ function theoDoi() {
   xem.s = kep(xem.s, 0, Math.max(0, dur - xem.dai)); can = true;
 }
 setInterval(theoDoi, 30); audio.addEventListener('timeupdate', theoDoi);
-const luuCho = () => { if (nay && dur) luuVT(nay.id, {t: dangO()}); };
+const luuCho = () => { if (nay && dur && pcmCa) luuVT(nay.id, {[khoaT()]: dangO()}); };
 audio.addEventListener('play', veNut); audio.addEventListener('pause', () => { veNut(); luuCho(); });
 
 /* ---------- Mở bài ---------- */
@@ -217,9 +225,9 @@ function doTo(p, hz) {
 async function moBai(b, tuPhat) {
   const lan = ++luotTai;
   luuCho(); if (db) dungDB(); audio.pause();
-  if (kh.ds && kh.url) URL.revokeObjectURL(kh.url); if (urlGoc) URL.revokeObjectURL(urlGoc);
-  nay = b; pcm = rms = ab = xongCau = cho = null; segs = []; origSegs = []; dur = 0; cau = truocDo = 0; urlGoc = null; doi++;
-  kh = {khoa: '', ds: null, url: null, het: true}; txtRaw = b.chu || '';
+  if (kh.ds && kh.url) URL.revokeObjectURL(kh.url); if (urlGoc) URL.revokeObjectURL(urlGoc); if (urlTep) URL.revokeObjectURL(urlTep);
+  nay = b; urlTep = pcmCa = rmsCa = null; durCa = lech = 0; pcm = rms = ab = xongCau = cho = null; segs = []; origSegs = []; dur = 0; cau = truocDo = 0; urlGoc = null; doi++;
+  kh = {khoa: '', ds: null, url: null, het: true}; txtRaw = chuCua(b); vePhan();
   $('#phat').hidden = false; $('#ten').textContent = b.ten; $('#tt').textContent = 'Đang phân tích sóng âm…'; $('#boAB').hidden = true;
   ghi('tt-nghe-cuoi', b.id); veDs(); khopChu();
   let f; try { f = await lam('readonly', (k, t) => t.get(b.id)); } catch {}
@@ -230,21 +238,64 @@ async function moBai(b, tuPhat) {
   }
   if (lan !== luotTai) return;
   if (!f) { $('#tt').textContent = 'Không đọc được tệp nghe này. Hãy xóa bài rồi thêm lại.'; return; }
-  urlGoc = URL.createObjectURL(f);
-  const cu = viTri(b.id).t || 0;
-  await new Promise(ok => { audio.addEventListener('loadedmetadata', ok, {once: true}); audio.addEventListener('error', ok, {once: true}); kh = {khoa: 'goc', ds: null, url: urlGoc, het: true}; audio.src = urlGoc; audio.defaultPlaybackRate = audio.playbackRate = S.tocDo; if (tuPhat) phat(); });
+  urlGoc = urlTep = URL.createObjectURL(f);
+  const cu = (viTri(b.id)[khoaT()] || 0) + (S.phan === 'tu' ? Math.max(0, mocCua(b) || 0) : 0);   // chỗ nghe dở, tính theo cả tệp
+  await new Promise(ok => { audio.addEventListener('loadedmetadata', ok, {once: true}); audio.addEventListener('error', ok, {once: true}); kh = {khoa: 'goc', ds: null, url: urlGoc, het: true}; audio.src = urlGoc; audio.defaultPlaybackRate = audio.playbackRate = S.tocDo; if (cu) audio.addEventListener('loadedmetadata', () => { if (lan === luotTai && cu < audio.duration - 1) audio.currentTime = cu; }, {once: true}); if (tuPhat) phat(); });
   if (lan !== luotTai) return;
   dur = isFinite(audio.duration) ? audio.duration : 0;
-  if (cu && cu < dur - 1) audio.currentTime = cu;
   let loi = '';
   try { const r = await giaiMa(await f.arrayBuffer()); if (lan !== luotTai) return; pcm = r.ra; sr = r.sr; rms = doTo(pcm, sr); dur = pcm.length / sr; }
   catch { if (lan !== luotTai) return; loi = 'Trình duyệt không giải mã được tệp này: không có sóng âm và không lặp từng câu được.'; rms = new Float32Array(Math.ceil(dur / FR)); }
   $('#tt').textContent = loi;
+  pcmCa = pcm; rmsCa = rms; durCa = dur;
+  if (pcm && mocCua(b) === undefined) { luuVT(b.id, {tuMoc: +timTuVung(rms).toFixed(2)}); veDs(); }
+  if (pcm) cat(audio.currentTime);
+  vePhan();
   chuan = Float32Array.from(rms).sort()[Math.floor(.995 * (rms.length - 1))] || 1;
   xem.dai = kep(S.phong, 2, Math.max(2, dur)); xem.s = Math.max(0, audio.currentTime - xem.dai * .1);
   chiaLai();
-  if ('mediaSession' in navigator) try { navigator.mediaSession.metadata = new MediaMetadata({title: b.ten, artist: b.nhom || 'Luyện nghe tiếng Trung', artwork: [{src: 'assets/icon-512.png', sizes: '512x512', type: 'image/png'}]}); } catch {}
+  if ('mediaSession' in navigator) try { navigator.mediaSession.metadata = new MediaMetadata({title: b.ten + (S.phan === 'ca' ? '' : ' - ' + PHAN[S.phan]), artist: b.nhom || 'Luyện nghe tiếng Trung', artwork: [{src: 'assets/icon-512.png', sizes: '512x512', type: 'image/png'}]}); } catch {}
 }
+/* Cắt lấy phần đang chọn. Phần cắt là một luồng riêng nên lặp, phát hết bài đều nằm gọn trong phần đó, kể cả khi tắt màn hình */
+const chuCua = b => S.phan === 'tu' && mocCua(b) > 0 ? '' : b.chu || '';   // chữ của bài là chữ bài khóa
+function khoang() {
+  const m = nay && pcmCa ? mocCua(nay) : -1;
+  return !(m > 0 && m < durCa - .3) || S.phan === 'ca' ? [0, durCa] : S.phan === 'tu' ? [m, durCa] : [0, m];
+}
+function cat(t) {                  // t: giây đang nghe, tính theo cả tệp
+  const [a, z] = khoang(), ca = a === 0 && z === durCa, cu = urlGoc;
+  if (ca && urlGoc === urlTep) return false;
+  lech = a; pcm = ca ? pcmCa : pcmCa.subarray(Math.round(a * sr), Math.round(z * sr));
+  rms = ca ? rmsCa : rmsCa.slice(Math.round(a / FR), Math.max(Math.round(a / FR) + 1, Math.round(z / FR))); dur = ca ? durCa : pcm.length / sr;
+  urlGoc = ca ? urlTep : URL.createObjectURL(wav([pcm], pcm.length)); if (cu !== urlTep) URL.revokeObjectURL(cu);
+  t = t >= a && t < z - .3 ? t - a : 0; cho = {t, ct: t}; ab = null; $('#boAB').hidden = true; segs = [];
+  return true;
+}
+function doiPhan(p) {              // đổi phần muốn nghe, giữ chỗ nghe dở của từng phần
+  if (db) dungDB();
+  luuCho(); S.phan = p; luuS();
+  if (nay) txtRaw = chuCua(nay);
+  veDs(); vePhan(); if (nay && pcmCa) catLai(viTri(nay.id)[khoaT()] || 0);
+}
+function catLai(t) {               // t: giây trong phần
+  if (!cat(khoang()[0] + t)) return;
+  xem.dai = kep(S.phong, 2, Math.max(2, dur)); xem.s = 0; chiaLai(); vePhan();
+}
+function vePhan() {
+  $$('.phan').forEach(o => {
+    o.innerHTML = Object.entries(PHAN).map(([k, t]) => `<button data-p="${k}" aria-pressed="${k === S.phan}">${t}</button>`).join('');
+    o.querySelectorAll('button').forEach(n => n.onclick = () => { if (n.dataset.p === S.phan) return; doiPhan(n.dataset.p); o.querySelector('[aria-pressed=true]').focus({preventScroll: true}); });
+  });
+  if (!nay) return;
+  const m = mocCua(nay), loi = $('#tt').textContent;
+  if (pcmCa || /^Bài này/.test(loi)) $('#tt').textContent = !pcmCa ? loi : S.phan === 'tu' && m === -1 ? 'Bài này không có phần từ vựng, đang phát cả bài.' : S.phan === 'khoa' && m === 0 ? 'Bài này chỉ có từ vựng, đang phát cả bài.' : '';
+  $('#dongChu').hidden = $('#ttChu').hidden = S.phan === 'tu' && m > 0;
+  $('#ttMoc').textContent = m > 0 ? `Phần từ vựng bắt đầu ở ${phutGiay(m)}. Nếu lệch, chọn Cả bài, mở câu có từ mới đầu tiên rồi bấm nút dưới.` : m === 0 ? 'Cả bài đang tính là từ vựng.' : 'Bài này đang tính là không có phần từ vựng.';
+  $('#boMoc').hidden = viTri(nay.id).moc === undefined; $('#datMoc').disabled = !pcmCa;
+}
+function datMoc(v) { const t = lech + dangO(); audio.pause(); luuVT(nay.id, {moc: v, t_tu: 0, t_khoa: 0}); txtRaw = chuCua(nay); veDs(); if (!cat(t)) return vePhan(); xem.dai = kep(S.phong, 2, Math.max(2, dur)); xem.s = 0; chiaLai(); vePhan(); }
+$('#datMoc').onclick = () => { if (!segs.length) return; const g = lech + segs[xongCau ?? cau].s; datMoc(g < .5 ? 0 : +g.toFixed(2)); toast(g < .5 ? 'Đã tính cả bài là từ vựng.' : `Đã đặt: từ vựng bắt đầu ở ${phutGiay(g)}.`); };
+$('#boMoc').onclick = () => datMoc(undefined);
 function chiaLai() {
   if (!nay || !rms) return;
   const v = viTri(nay.id), nhay = v.nhay ?? .12, lang = v.lang ?? 250;
@@ -252,7 +303,7 @@ function chiaLai() {
   origSegs = computeSegs(rms, nhay, lang); khopChu();
 }
 function khopChu() {               // chữ hoặc cách chia đổi: chia lại câu, giữ chỗ đang nghe
-  const t = segs.length ? dangO() : audio.currentTime;
+  const t = segs.length || cho ? dangO() : audio.currentTime;
   applyText(); segs.forEach(g => { g.e = Math.min(g.e, dur); });
   doi++; if (segs.length && urlGoc) toi(t);
   veChu();
@@ -471,7 +522,7 @@ async function dongBo() {
       if (x.xoa) { if (b) { bo.push(b.id); boBai(b); } continue; }
       if (cho.includes(x.id)) continue;
       if (b) {
-        b.tren = 1; if (x.sua > (b.sua || 0)) { const chuMoi = b.chu !== x.chu; Object.assign(b, {ten: x.ten, nhom: x.nhom, chu: x.chu, sua: x.sua}); if (b === nay) { $('#ten').textContent = b.ten; if (chuMoi && !db) { txtRaw = b.chu; khopChu(); } } }
+        b.tren = 1; if (x.sua > (b.sua || 0)) { const chuMoi = b.chu !== x.chu; Object.assign(b, {ten: x.ten, nhom: x.nhom, chu: x.chu, sua: x.sua}); if (b === nay) { $('#ten').textContent = b.ten; if (chuMoi && !db) { txtRaw = chuCua(b); khopChu(); } } }
         luu.push(b); continue;
       }
       const cu = cac.find(y => !y.tren && !coXa.has(y.id) && y !== nay && y.goc === x.goc && y.co === x.co);   // máy này đã tự thêm cùng tệp: dùng chung bản ghi
@@ -552,7 +603,7 @@ $('#hopXep').onclose = async () => {
   xep(); veDs();
   try { await luuNhieu(doi); ghi('tt-nghe-xep', 2); toast(`Đã xếp ${doi.length} bài.`); } catch { toast('Không lưu được tên mục.'); }
 };
-const doiBai = d => { const b = cac[cac.indexOf(nay) + d]; if (b) location.hash = b.id; };
+const doiBai = d => { let i = cac.indexOf(nay) + d; while (cac[i] && !coPhan(cac[i])) i += d; const b = cac[i]; if (b) location.hash = b.id; };
 
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || !nay || $('dialog[open]') || e.target.matches('input:not([type=checkbox]),textarea,select')) return;
@@ -573,7 +624,7 @@ function di(tuPhat) {
   if (b) scrollTo(0, 0); can = true;
 }
 addEventListener('hashchange', () => di(true));
-veNut();
+veNut(); vePhan();
 (async () => {
   try { cac = await lam('readonly', k => k.getAll()); } catch { toast('Trình duyệt chặn bộ nhớ nên không lưu được bài nghe. Hãy tắt chế độ ẩn danh.'); }
   xep(); veDs();

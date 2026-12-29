@@ -43,6 +43,7 @@ nav a[aria-current]{background:var(--accent);color:var(--on)}
 .cap button{min-height:44px;padding:.3rem;border:0;border-radius:9px;background:none;color:var(--ink);font-weight:700;font-size:.95rem}
 .phan{grid-template-columns:1fr 1fr;max-width:28rem}
 .phan button{min-height:48px;border:0;border-radius:9px;background:none;gap:.4rem}
+.phan.ba{grid-template-columns:repeat(3,1fr)}.phan.ba button{padding:.3rem}
 .phan small{font-weight:400}.phan [aria-pressed=true] small{color:inherit}
 .phan button[aria-pressed=true],.cap button[aria-pressed=true]{background:var(--accent);color:var(--on)}
 label{display:inline-flex;align-items:center;gap:.45rem;min-height:44px}

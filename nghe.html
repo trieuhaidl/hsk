@@ -26,6 +26,7 @@
     <p>Bài thêm, sửa hoặc xóa ở máy này sẽ thay đổi theo ở mọi máy. Ai mở trang này cũng nghe được.</p>
     <div class="row"><button id="dbNgay">Đồng bộ ngay</button><button id="taiHet">Tải hết về máy</button></div>
   </details>
+  <nav class="phan ba" aria-label="Phần muốn nghe"></nav>
   <input id="tim" type="search" placeholder="Tìm bài" aria-label="Tìm bài" hidden>
   <div id="ds"></div>
   <small id="dung"></small>
@@ -34,6 +35,7 @@
 <section id="phat" hidden>
   <a class="back" id="veDs" href="#">← Danh sách bài nghe</a>
   <div class="row dau"><h1 id="ten"></h1><button id="suaBai">Sửa bài</button></div>
+  <nav class="phan ba" aria-label="Phần muốn nghe"></nav>
   <p id="tt" role="status"></p>
   <canvas id="tong" role="img" aria-label="Sóng âm cả bài, chạm để nhảy tới"></canvas>
   <canvas id="song" role="img" aria-label="Sóng âm chi tiết. Chạm để nhảy tới, chạm hai lần để phát câu, kéo để lặp một đoạn"></canvas>
@@ -55,7 +57,7 @@
     <span class="nhom2">Phóng sóng <button id="nho" aria-label="Thu nhỏ sóng">−</button><button id="to" aria-label="Phóng to sóng">+</button></span>
     <button id="boAB" hidden>Bỏ lặp đoạn</button>
   </div>
-  <div class="row tuy">
+  <div class="row tuy" id="dongChu">
     <label><input type="checkbox" id="hienZh"> Hiện chữ</label>
     <label id="lVi"><input type="checkbox" id="hienVi"> Tiếng Việt</label>
     <label id="lMot"><input type="checkbox" id="motCau"> Chỉ câu đang nghe</label>
@@ -69,6 +71,8 @@
     <label>Độ nhạy <input type="range" id="nhay" min="0.02" max="0.4" step="0.01"> <span id="nhayV"></span></label>
     <label>Khoảng lặng tối thiểu <input type="range" id="lang" min="100" max="1000" step="25"> <span id="langV"></span></label>
     <p>Câu bị gộp quá dài: tăng độ nhạy hoặc giảm khoảng lặng. Câu bị cắt vụn: làm ngược lại. Mỗi bài lưu riêng.</p>
+    <p id="ttMoc"></p>
+    <div class="row"><button id="datMoc">Từ vựng bắt đầu từ câu này</button><button id="boMoc" hidden>Về điểm chia tự động</button></div>
   </details>
   <details class="nhom phim"><summary><b>Phím tắt trên máy tính</b></summary>
     <p>Phím cách: phát, dừng. ↓ hoặc R: nghe lại câu. ← →: câu trước, câu sau. Shift + ← →: lùi, tới 1 giây. [ ]: chậm, nhanh. L: lặp mãi một câu. A: lặp cả bài. P: dừng sau mỗi câu. T: chữ Trung. V: tiếng Việt. + −: phóng sóng. Esc: bỏ lặp đoạn. N, B: bài sau, bài trước.</p>
@@ -94,6 +98,7 @@
   <div class="row"><button class="pri" value="luu">Lưu</button><button value="huy">Để sau</button></div></form></dialog>
 <div id="toast" role="status"></div>
 <noscript>Ứng dụng cần bật JavaScript.</noscript>
+<script src="nghe-moc.js"></script>
 <script src="nghe-chu.js"></script>
 <script src="nghe.js"></script>
 </body>

@@ -11,6 +11,7 @@ function toast(s) { $('#toast').textContent = s; clearTimeout(toastT); toastT = 
 /* ---------- Dữ liệu ---------- */
 const DAU = /^[\p{P}\p{S}]+$/u;
 const LOAI = {tu: 'Từ', cum: 'Cụm từ', cau: 'Câu'};
+const PHAN = {tu: ['Từ vựng', ['tu', 'cum']], khoa: ['Bài khóa', ['cau']]};   // hai nhóm học riêng, không xáo chung
 function tachTu(s) {               // các từ của một câu, bỏ dấu câu
   let t = s.trim().split(/\s+/);
   if (t.length === 1) t = window.Intl?.Segmenter ? [...new Intl.Segmenter('zh', {granularity: 'word'}).segment(s)].map(x => x.segment) : [...s];
@@ -28,8 +29,17 @@ let cuaToi = load('bai', []);
 const tatCa = () => [...cuaToi, ...BAI_CO_SAN];
 let nho = load('nho', {});         // nho[bài][chữ] = 1 đã nhớ, 0 chưa nhớ
 const ghiNho = (id, zh, v) => { (nho[id] ??= {})[zh] = v; save('nho', nho); };
-const cd = {mat: 'zh', py: false, loai: 'all', ghep: 'zh', ...load('caidat', {})};
+const cd = {mat: 'zh', phan: 'tu', py: false, loai: 'all', ghep: 'zh', ...load('caidat', {})};
 const datCD = (k, v) => { cd[k] = v; save('caidat', cd); };
+if (!Object.hasOwn(PHAN, cd.phan)) cd.phan = 'tu';
+const docPhan = (b, p = cd.phan) => doc(b).filter(x => PHAN[p][1].includes(x.loai));
+const nutPhan = dem => `<nav class="phan" aria-label="Nhóm học">${Object.entries(PHAN).map(([k, [t]]) => `<button data-p="${k}" aria-pressed="${k === cd.phan}">${t}${dem ? ` <small>${dem(k)}</small>` : ''}</button>`).join('')}</nav>`;
+function noiPhan(ve) {
+  $$('.phan button').forEach(n => n.onclick = () => {
+    datCD('phan', n.dataset.p); phim = null; synth?.cancel(); const y = scrollY; ve(); scrollTo(0, y);
+    $('.phan [aria-pressed=true]').focus({preventScroll: true});
+  });
+}
 
 /* Xáo kiểu Sattolo: từ 2 phần tử trở lên, không phần tử nào đứng yên chỗ cũ */
 function xao(a) {
@@ -67,7 +77,7 @@ function lat(f, on = !f.classList.contains('on')) {
 }
 const chonMat = () => `<label>Mặt trước <select id="mat"><option value="zh">Tiếng Trung</option><option value="vi">Tiếng Việt</option><option value="lan">Lẫn lộn</option></select></label>
 <label><input type="checkbox" id="py"> Hiện pinyin ở mặt trước</label>`;
-const chonLoai = ds => ds.tron ? '' : `<label>Học <select id="loai"><option value="all">Tất cả (${ds.length})</option>${Object.keys(LOAI).filter(k => ds.some(x => x.loai === k)).map(k => `<option value="${k}">${LOAI[k]} (${ds.filter(x => x.loai === k).length})</option>`).join('')}</select></label>`;
+const chonLoai = ds => ds.tron || new Set(ds.map(x => x.loai)).size < 2 ? '' : `<label>Học <select id="loai"><option value="all">Tất cả (${ds.length})</option>${Object.keys(LOAI).filter(k => ds.some(x => x.loai === k)).map(k => `<option value="${k}">${LOAI[k]} (${ds.filter(x => x.loai === k).length})</option>`).join('')}</select></label>`;
 function noiChon(ve) {
   for (const k of ['mat', 'loai', 'ghep']) { const e = $('#' + k); if (!e) continue; e.value = cd[k]; if (!e.value) e.value = 'all'; e.onchange = () => { datCD(k, e.value); ve(); }; }
   const p = $('#py'); if (p) { p.checked = cd.py; p.onchange = () => { datCD('py', p.checked); ve(); }; }
@@ -205,7 +215,7 @@ function manGhep(box, ds) {
   };
   const dau = () => {
     hang = xao(ds.filter(y => y.loai !== 'tu' && tu(y).length > 1).sort((a, b) => (a.loai === 'cau') - (b.loai === 'cau')));
-    if (hang.length) tiep(); else cho.innerHTML = '<p>Bài này chưa có cụm từ hoặc câu nào đủ hai từ để ghép.</p>';
+    if (hang.length) tiep(); else cho.innerHTML = `<p>Nhóm ${PHAN[cd.phan][0]} của bài này chưa có ${cd.phan === 'tu' ? 'cụm từ' : 'câu'} nào đủ hai từ để ghép.</p>`;
   };
   noiChon(dau); dau();
 }
@@ -215,11 +225,12 @@ const MAN = {the: ['Lật thẻ', manThe], tung: ['Từng thẻ', manTungThe], n
 function trangChu() {
   const cap = [...new Set(BAI_CO_SAN.map(b => b.nhom))], chon = cap.includes(cd.cap) ? cd.cap : cap[0];
   const o = b => {
-    const ds = doc(b), n = ds.filter(x => nho[b.id]?.[x.zh] === 1).length;
-    return `<li><a href="#/bai/${b.id}"><span class="big" lang="zh-CN">${esc([...(ds[0]?.zh || '')].slice(0, 2).join(''))}</span><span><b>${esc(b.ten)}</b><small>Đã nhớ ${n}/${ds.length}</small><progress max="${ds.length || 1}" value="${n}" aria-label="Đã nhớ"></progress></span></a></li>`;
+    const ds = docPhan(b), n = ds.filter(x => nho[b.id]?.[x.zh] === 1).length, dau = docPhan(b, 'tu')[0] || ds[0];
+    return `<li><a href="#/bai/${b.id}"><span class="big" lang="zh-CN">${esc([...(dau?.zh || '')].slice(0, 2).join(''))}</span><span><b>${esc(b.ten)}</b><small>${ds.length ? `Đã nhớ ${n}/${ds.length} ${cd.phan === 'tu' ? 'từ, cụm từ' : 'câu'}` : `Chưa có ${PHAN[cd.phan][0].toLowerCase()}`}</small><progress max="${ds.length || 1}" value="${n}" aria-label="Đã nhớ"></progress></span></a></li>`;
   };
   app.innerHTML = `<h1>Chọn bài học</h1><p>Mỗi lần mở bài, thẻ được xáo sang thứ tự khác, để bạn nhớ chữ và nghĩa chứ không nhớ vị trí.</p>
   <div class="row"><a class="btn pri" href="#/chon">Trộn nhiều bài</a><a class="btn" href="nghe.html">Luyện nghe</a></div>
+  <h2>Bạn muốn học gì?</h2>${nutPhan()}
   <h2>Bài của tôi</h2>${cuaToi.length ? `<ul class="lessons">${cuaToi.map(o).join('')}</ul>` : '<p>Chưa có bài nào. Bạn có thể nhập từ vựng từ giáo trình đang học.</p>'}
   <div class="row"><a class="btn pri" href="#/soan/moi">Thêm bài</a><button id="xuat">Sao lưu</button><button id="nhap">Khôi phục</button><input type="file" id="tep" accept=".json,application/json" hidden></div>
   <h2 id="co-san">Bài có sẵn</h2><nav class="cap" aria-label="Cấp độ">${cap.map(c => `<button aria-pressed="${c === chon}">${c}</button>`).join('')}</nav>
@@ -228,6 +239,7 @@ function trangChu() {
     datCD('cap', n.textContent); const y = scrollY; trangChu(); scrollTo(0, y);
     $('.cap [aria-pressed=true]').focus({preventScroll: true});
   };
+  noiPhan(trangChu);
   $('#xuat').onclick = () => {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({bai: cuaToi, nho}, null, 1)], {type: 'application/json'}));
     a.download = 'tu-vung-tieng-trung.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
@@ -249,18 +261,19 @@ function trangChu() {
 }
 
 function trangBai(b, man) {
-  const ds = doc(b), rieng = cuaToi.includes(b), cac = tatCa(), ke = cac[cac.indexOf(b) + 1];
+  const ds = docPhan(b), rieng = cuaToi.includes(b), cac = tatCa(), ke = cac[cac.indexOf(b) + 1];
   app.innerHTML = `<a class="back" href="#/">← Tất cả bài${b.nhom ? ' · ' + b.nhom : ''}</a><div class="row" style="justify-content:space-between"><h1>${esc(b.ten)}</h1>${rieng ? `<a class="btn" href="#/soan/${b.id}">Sửa bài</a>` : ''}</div>
-  <nav aria-label="Cách học">${Object.entries(MAN).map(([k, [t]]) => `<a href="#/bai/${b.id}/${k}" ${k === man ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav><div id="man"></div>${ke ? `<p class="ke"><a class="btn" href="#/bai/${ke.id}/${man}">Bài tiếp theo: ${ke.nhom && ke.nhom !== b.nhom ? ke.nhom + ', ' : ''}${esc(ke.ten)}</a></p>` : ''}`;
-  MAN[man][1]($('#man'), ds, b);
+  ${nutPhan(k => docPhan(b, k).length)}<nav aria-label="Cách học">${Object.entries(MAN).map(([k, [t]]) => `<a href="#/bai/${b.id}/${k}" ${k === man ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav><div id="man"></div>${ke ? `<p class="ke"><a class="btn" href="#/bai/${ke.id}/${man}">Bài tiếp theo: ${ke.nhom && ke.nhom !== b.nhom ? ke.nhom + ', ' : ''}${esc(ke.ten)}</a></p>` : ''}`;
+  noiPhan(() => trangBai(b, man));
+  if (ds.length) MAN[man][1]($('#man'), ds, b); else $('#man').innerHTML = `<p>Bài này chưa có ${PHAN[cd.phan][0].toLowerCase()}.${rieng ? ' Bấm Sửa bài để thêm.' : ''}</p>`;
 }
 
 /* ---------- Trộn nhiều bài ---------- */
 const baiTron = () => tatCa().filter(b => cd.tron?.includes(b.id));
 const tachNghia = s => s.split(/[,;](?![^(]*\))/).map(v => v.trim()).filter(Boolean);
-function gop(cac) {                // chữ có ở nhiều bài chỉ thành một thẻ; x.bai là các bài gốc để chấm nhớ
+function gop(cac, p) {             // chữ có ở nhiều bài chỉ thành một thẻ; x.bai là các bài gốc để chấm nhớ
   const m = new Map();
-  for (const b of cac) for (const x of doc(b)) {
+  for (const b of cac) for (const x of docPhan(b, p)) {
     const k = x.zh.replace(/[\p{P}\p{S}]/gu, ''), pa = x.py.toLowerCase().replace(/[^\p{L}]/gu, '');
     const ds = m.get(k) || m.set(k, []).get(k), cu = ds.find(y => !pa || !y.pa || y.pa === pa);
     if (!cu) { ds.push({...x, pa, bai: [b.id], chu: {[b.id]: x.zh}}); continue; }
@@ -282,7 +295,7 @@ function trangChon() {
   const nhom = [...new Set(tatCa().map(b => b.nhom))], cua = n => tatCa().filter(b => b.nhom === n);
   const chon = new Set(baiTron().map(b => b.id));
   luot = {};
-  app.innerHTML = `<a class="back" href="#/">← Tất cả bài</a><h1>Trộn nhiều bài</h1><p>Đánh dấu các bài muốn học chung. Có thể chọn bài ở nhiều cấp.</p>
+  app.innerHTML = `<a class="back" href="#/">← Tất cả bài</a><h1>Trộn nhiều bài</h1><p>Đánh dấu các bài muốn học chung. Có thể chọn bài ở nhiều cấp.</p>${nutPhan()}
   ${nhom.map((n, i) => `<details class="nhom" data-i="${i}" ${cua(n).some(b => chon.has(b.id)) || (!chon.size && n === (cd.cap || 'HSK 1')) ? 'open' : ''}><summary><b>${n || 'Bài của tôi'}</b> <small></small></summary>
   <button class="ca"></button><div class="ds">${cua(n).map(b => `<label><input type="checkbox" value="${b.id}" ${chon.has(b.id) ? 'checked' : ''}><span>${esc(b.ten)}</span></label>`).join('')}</div></details>`).join('')}
   <div class="chot"><span role="status"></span><button id="bo">Bỏ chọn</button><button class="pri" id="bd">Bắt đầu</button></div>`;
@@ -296,6 +309,7 @@ function trangChon() {
     $('.chot span').textContent = n < 2 ? (n ? 'Chọn thêm ít nhất 1 bài' : 'Chọn ít nhất 2 bài') : `${n} bài, ${gop(baiTron()).length} mục`;
     $('#bd').disabled = n < 2; $('#bo').disabled = !n;
   };
+  noiPhan(trangChon);
   const ghi = () => { $$('.nhom input').forEach(o => o.checked ? chon.add(o.value) : chon.delete(o.value)); datCD('tron', [...chon]); ve(); };
   $$('.nhom').forEach(d => {
     d.onchange = ghi;
@@ -310,18 +324,19 @@ function trangTron(man) {
   const het = gop(cac), ghep = man === 'ghep', co = Object.keys(LOAI).filter(k => het.some(x => x.loai === k));
   const loai = co.includes(cd.loai) ? cd.loai : 'all', so = [20, 50].includes(cd.so) ? cd.so : cd.so === 'het' ? 'het' : 20;
   const kho = het.filter(x => ghep ? x.loai !== 'tu' && tachTu(x.goc).length > 1 : loai === 'all' || x.loai === loai);
-  const khoa = [ghep ? 'ghep' : loai, so], it = so === 'het' || kho.length <= so;
+  const khoa = [cd.phan, ghep ? 'ghep' : loai, so], it = so === 'het' || kho.length <= so;
   const ds = luot[khoa] ??= it ? kho : layThe(kho, so); ds.tron = true;
   const ten = cac.slice(0, 4).map(b => (b.nhom ? b.nhom + ' ' : '') + b.ten).join('; ') + (cac.length > 4 ? ` và ${cac.length - 4} bài khác` : '');
-  app.innerHTML = `<a class="back" href="#/chon">← Chọn lại bài</a><h1>Trộn ${cac.length} bài</h1><p>${esc(ten)}</p>
+  app.innerHTML = `<a class="back" href="#/chon">← Chọn lại bài</a><h1>Trộn ${cac.length} bài</h1><p>${esc(ten)}</p>${nutPhan(k => gop(cac, k).length)}
   <nav aria-label="Cách học">${Object.entries(MAN).map(([k, [t]]) => `<a href="#/tron/hoc/${k}" ${k === man ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</nav>
-  <div class="row bar">${ghep ? '' : `<label>Học <select id="tr-loai"><option value="all">Tất cả (${het.length})</option>${co.map(k => `<option value="${k}">${LOAI[k]} (${het.filter(x => x.loai === k).length})</option>`).join('')}</select></label>`}
+  <div class="row bar">${ghep || co.length < 2 ? '' : `<label>Học <select id="tr-loai"><option value="all">Tất cả (${het.length})</option>${co.map(k => `<option value="${k}">${LOAI[k]} (${het.filter(x => x.loai === k).length})</option>`).join('')}</select></label>`}
   <label>Mỗi lượt <select id="tr-so"><option value="20">20 mục</option><option value="50">50 mục</option><option value="het">Tất cả (${kho.length})</option></select></label>${it ? '' : `<button id="tr-khac">Lấy ${so} mục khác</button>`}</div><div id="man"></div>`;
   const lai = id => { phim = null; synth?.cancel(); trangTron(man); $(id)?.focus({preventScroll: true}); };
-  if (!ghep) { $('#tr-loai').value = loai; $('#tr-loai').onchange = e => { datCD('loai', e.target.value); lai('#tr-loai'); }; }
+  noiPhan(() => trangTron(man));
+  if ($('#tr-loai')) { $('#tr-loai').value = loai; $('#tr-loai').onchange = e => { datCD('loai', e.target.value); lai('#tr-loai'); }; }
   $('#tr-so').value = so; $('#tr-so').onchange = e => { datCD('so', +e.target.value || 'het'); lai('#tr-so'); };
   if (!it) $('#tr-khac').onclick = () => { luot = {}; lai('#tr-khac'); };
-  MAN[man][1]($('#man'), ds);
+  if (ds.length) MAN[man][1]($('#man'), ds); else $('#man').innerHTML = `<p>Các bài đã chọn chưa có mục nào phù hợp trong nhóm ${PHAN[cd.phan][0]}.</p>`;
 }
 
 function trangSoan(b) {
@@ -330,7 +345,7 @@ function trangSoan(b) {
   app.innerHTML = `<a class="back" href="#/${b ? 'bai/' + b.id : ''}">← Quay lại</a><h1>${b ? 'Sửa bài' : 'Thêm bài'}</h1>
   <p>Mỗi dòng một mục: chữ Trung | pinyin | nghĩa. Có thể bỏ pinyin: chữ Trung | nghĩa. Dán thẳng từ Excel cũng được.</p>
   <form><label for="f-ten">Tên bài</label><input id="f-ten" required maxlength="80" value="${esc(v.ten)}">
-  ${o('tu', 'Từ vựng', '学习 | xuéxí | học tập')}${o('cum', 'Cụm từ', '学习 汉语 | xuéxí Hànyǔ | học tiếng Trung')}${o('cau', 'Câu', '我 学习 汉语 。 | Wǒ xuéxí Hànyǔ. | Tôi học tiếng Trung.')}
+  ${o('tu', 'Từ vựng: từ', '学习 | xuéxí | học tập')}${o('cum', 'Từ vựng: cụm từ', '学习 汉语 | xuéxí Hànyǔ | học tiếng Trung')}${o('cau', 'Bài khóa: câu', '我 学习 汉语 。 | Wǒ xuéxí Hànyǔ. | Tôi học tiếng Trung.')}
   <p>Trong cụm từ và câu, đặt dấu cách giữa các từ để phần ghép câu tách đúng. Nếu không đặt, ứng dụng tự tách.</p>
   <div class="row"><button class="pri">Lưu bài</button>${b ? '<button type="button" id="xoa">Xóa bài</button>' : ''}</div></form>`;
   $('form').onsubmit = e => {

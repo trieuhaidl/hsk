@@ -41,7 +41,10 @@ nav a{display:grid;place-items:center;text-align:center;min-height:44px;padding:
 nav a[aria-current]{background:var(--accent);color:var(--on)}
 .cap{grid-template-columns:repeat(5,1fr)}
 .cap button{min-height:44px;padding:.3rem;border:0;border-radius:9px;background:none;color:var(--ink);font-weight:700;font-size:.95rem}
-.cap button[aria-pressed=true]{background:var(--accent);color:var(--on)}
+.phan{grid-template-columns:1fr 1fr;max-width:28rem}
+.phan button{min-height:48px;border:0;border-radius:9px;background:none;gap:.4rem}
+.phan small{font-weight:400}.phan [aria-pressed=true] small{color:inherit}
+.phan button[aria-pressed=true],.cap button[aria-pressed=true]{background:var(--accent);color:var(--on)}
 label{display:inline-flex;align-items:center;gap:.45rem;min-height:44px}
 select,input,textarea{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:.5rem .7rem;min-height:44px}
 input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--accent)}

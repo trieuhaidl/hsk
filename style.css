@@ -36,7 +36,7 @@ progress::-webkit-progress-value{background:var(--accent)}
 progress::-moz-progress-bar{background:var(--accent)}
 /* đầu bài học */
 .back{display:inline-block;padding:.6rem 0}
-nav{display:grid;grid-template-columns:repeat(4,1fr);gap:.25rem;margin:1rem 0;padding:.25rem;background:var(--card);border:1px solid var(--line);border-radius:12px}
+nav{display:grid;grid-template-columns:repeat(5,1fr);gap:.25rem;margin:1rem 0;padding:.25rem;background:var(--card);border:1px solid var(--line);border-radius:12px}
 nav a{display:grid;place-items:center;text-align:center;min-height:44px;padding:.3rem;border-radius:9px;color:var(--ink);font-weight:700;font-size:.95rem;line-height:1.2;text-decoration:none}
 nav a[aria-current]{background:var(--accent);color:var(--on)}
 .cap{grid-template-columns:repeat(5,1fr)}
@@ -74,6 +74,9 @@ input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--acce
 .card:has(.flip.on .face.vi:last-child)>:is(.say,.danh),.card:has(.flip:not(.on) .face.vi:first-child)>:is(.say,.danh){color:#fff}
 .danh{right:auto;left:.3rem}.danh[aria-pressed=true]{color:var(--red)}.danh[aria-pressed=true] path{fill:currentColor}
 .say svg,.danh svg{width:20px;height:20px}
+.tai .face{padding:1rem .7rem 3.4rem}
+.tai .face>svg{width:3.4rem;height:3.4rem;color:var(--accent)}
+.lat{position:absolute;right:.5rem;bottom:.5rem;padding:.3rem .9rem}
 .onlai{margin-top:.75rem}
 .one{max-width:34rem;margin:0 auto}
 .one .flip{min-height:min(19rem,45vh)}

@@ -52,6 +52,13 @@ function boDau(x, b) {             // bỏ dấu chưa thuộc vừa bấm, tr�
   }
   save('nho', nho); save('quen', quen);
 }
+/* Nghe chưa rõ: ngheLo[bài][chữ] = 1, tách khỏi Chưa thuộc vì nhìn thì nhớ nhưng nghe có thể không ra */
+let ngheLo = load('nghelo', {});
+const ngheChuaRo = (x, b) => khoaThe(x, b).some(([id, z]) => ngheLo[id]?.[z]);
+function dauNghe(x, b, on) {
+  for (const [id, z] of khoaThe(x, b)) if (on) (ngheLo[id] ??= {})[z] = 1; else if (ngheLo[id]) delete ngheLo[id][z];
+  save('nghelo', ngheLo);
+}
 const cd = {mat: 'zh', phan: 'tu', py: false, loai: 'all', ghep: 'zh', ...load('caidat', {})};
 const datCD = (k, v) => { cd[k] = v; save('caidat', cd); };
 if (!Object.hasOwn(PHAN, cd.phan)) cd.phan = 'tu';
@@ -96,6 +103,9 @@ function the(x, truoc, id, danh) {   // danh: true/false thì có nút đánh d�
   };
   return `<div class="card" data-i="${id}"><button class="flip">${mat(truoc, true)}${mat(truoc === 'zh' ? 'vi' : 'zh', false)}</button>${danh === undefined ? '' : `<button class="danh" aria-label="Chưa thuộc" aria-pressed="${danh}">${DAU_TRANG}</button>`}<button class="say" aria-label="Nghe đọc">${LOA}</button></div>`;
 }
+function theNghe(x, id, danh) {    // mặt trước chỉ có loa, mặt sau có cả chữ Trung, pinyin và nghĩa
+  return `<div class="card tai" data-i="${id}"><button class="flip"><span class="face">${LOA}<small>Bấm để nghe</small></span><span class="face vi"><span class="zh${x.zh.length > 4 ? ' lon' : ''}" lang="zh-CN">${esc(x.zh)}</span>${x.py ? `<span class="py">${esc(x.py)}</span>` : ''}<span class="nghia">${esc(x.vi)}</span></span></button><button class="danh" aria-label="Nghe chưa rõ" aria-pressed="${danh}">${DAU_TRANG}</button><button class="lat">Lật</button></div>`;
+}
 function lat(f, on = !f.classList.contains('on')) {
   f.classList.toggle('on', on);
   [...f.children].forEach((m, i) => m.setAttribute('aria-hidden', (i === 1) !== on));
@@ -109,18 +119,21 @@ function noiChon(ve) {
 }
 const loc = ds => { if (ds.tron) return ds; const r = ds.filter(x => x.loai === cd.loai); return r.length ? r : ds; };
 
-/* ---------- Bốn cách học ---------- */
+/* ---------- Các cách học ---------- */
 let phim = null;                   // xử lý bàn phím của màn hiện tại
 
-function manThe(box, ds, b) {
+function manThe(box, ds, b, nghe) {   // nghe: thẻ loa, bấm thẻ để nghe, bấm nút Lật để xem đáp án
   let tt;
-  box.innerHTML = `<div class="row bar">${chonLoai(ds)}${chonMat()}</div>
-  <div class="row bar"><button class="pri" id="xao">Xáo trộn</button><button id="goc">Về thứ tự bài</button><button id="lat">Lật hết</button></div><p><small>Chữ nào chưa thuộc, bấm dấu trang ở góc trái thẻ để lưu vào danh sách Chưa thuộc.</small></p><div class="grid"></div>`;
+  box.innerHTML = `<div class="row bar">${chonLoai(ds)}${nghe ? '' : chonMat()}</div>
+  <div class="row bar"><button class="pri" id="xao">Xáo trộn</button><button id="goc">Về thứ tự bài</button><button id="lat">Lật hết</button></div><p><small>${nghe ? 'Bấm loa để nghe, bấm Lật để xem đáp án. Nghe không ra thì bấm dấu trang để lưu vào danh sách Nghe chưa rõ, nghe ra rồi thì bấm lại để bỏ dấu.' : 'Chữ nào chưa thuộc, bấm dấu trang ở góc trái thẻ để lưu vào danh sách Chưa thuộc, thuộc rồi thì bấm lại để bỏ dấu.'}</small></p><div class="grid"></div>`;
   const g = $('.grid', box);
-  const nhan = () => $('#lat').textContent = $$('.flip', g).every(f => f.classList.contains('on')) ? 'Úp hết' : 'Lật hết';
+  const nhan = () => {
+    $('#lat').textContent = $$('.flip', g).every(f => f.classList.contains('on')) ? 'Úp hết' : 'Lật hết';
+    $$('.lat', g).forEach(n => n.textContent = $('.flip', n.parentNode).classList.contains('on') ? 'Úp' : 'Lật');
+  };
   const ve = () => {
     g.classList.toggle('dai', tt.every(x => x.loai === 'cau'));
-    g.innerHTML = tt.map((x, i) => the(x, matThe(), i, chuaThuoc(x, b))).join('');
+    g.innerHTML = tt.map((x, i) => nghe ? theNghe(x, i, ngheChuaRo(x, b)) : the(x, matThe(), i, chuaThuoc(x, b))).join('');
     $$('.flip', g).forEach(f => lat(f, false)); nhan();
   };
   const doi = moi => {             // vẽ lại rồi cho thẻ trượt từ chỗ cũ tới chỗ mới
@@ -138,8 +151,8 @@ function manThe(box, ds, b) {
   g.onclick = e => {
     const c = e.target.closest('.card'); if (!c) return;
     const x = tt[c.dataset.i], d = e.target.closest('.danh');
-    if (d) { const on = d.getAttribute('aria-pressed') !== 'true'; on ? cham(x, b, false) : boDau(x, b); d.setAttribute('aria-pressed', on); }
-    else if (e.target.closest('.say')) noi(x.zh); else { lat($('.flip', c)); nhan(); }
+    if (d) { const on = d.getAttribute('aria-pressed') !== 'true'; nghe ? dauNghe(x, b, on) : on ? cham(x, b, false) : boDau(x, b); d.setAttribute('aria-pressed', on); }
+    else if (e.target.closest('.say') || (nghe && !e.target.closest('.lat'))) { if (!nghe || e.target.closest('.flip')) noi(x.zh); } else { lat($('.flip', c)); nhan(); }
   };
 }
 
@@ -245,12 +258,13 @@ function manGhep(box, ds) {
   };
   noiChon(dau); dau();
 }
-const MAN = {the: ['Lật thẻ', manThe], tung: ['Từng thẻ', manTungThe], noi: ['Nối cặp', manNoi], ghep: ['Ghép câu', manGhep]};
+const MAN = {the: ['Lật thẻ', manThe], tung: ['Từng thẻ', manTungThe], nghe: ['Nghe', (box, ds, b) => manThe(box, ds, b, true)], noi: ['Nối cặp', manNoi], ghep: ['Ghép câu', manGhep]};
 
 /* ---------- Các trang ---------- */
 const ON = {
   chua: ['Chưa thuộc', chuaThuoc, 'Các chữ bạn đã đánh dấu hoặc bấm "Chưa nhớ". Học bằng Từng thẻ, bấm "Đã nhớ" thì chữ đó ra khỏi danh sách.', 'Chưa có chữ nào ở đây. Khi lật thẻ, bấm dấu trang ở góc trái thẻ chưa thuộc.'],
   quen: ['Hay quên', hayQuen, `Các chữ bạn đã quên từ ${SO_QUEN} lần. Học bằng Từng thẻ, nhớ ngay ${SO_NHO} lượt liên tiếp thì chữ đó ra khỏi danh sách.`, `Chưa có chữ nào ở đây. Chữ nào quên từ ${SO_QUEN} lần sẽ tự vào danh sách này.`],
+  nghe: ['Nghe chưa rõ', ngheChuaRo, 'Các từ, các câu bạn nghe chưa ra. Nghe ra rồi thì bấm lại dấu trang để bỏ khỏi danh sách.', 'Chưa có mục nào ở đây. Mở một bài, chọn Nghe, mục nào nghe không ra thì bấm dấu trang ở góc trái thẻ.'],
 };
 function trangChu() {
   luot = {};
@@ -274,7 +288,7 @@ function trangChu() {
   };
   noiPhan(trangChu);
   $('#xuat').onclick = () => {
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({bai: cuaToi, nho, quen}, null, 1)], {type: 'application/json'}));
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({bai: cuaToi, nho, quen, ngheLo}, null, 1)], {type: 'application/json'}));
     a.download = 'tu-vung-tieng-trung.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   };
   $('#nhap').onclick = () => $('#tep').click();
@@ -288,7 +302,8 @@ function trangChu() {
       cuaToi = [...moi, ...cuaToi.filter(c => !moi.some(b => b.id === c.id))];
       for (const id of tatCa().map(b => b.id)) if (d.nho?.[id] && typeof d.nho[id] === 'object') nho[id] = {...nho[id], ...d.nho[id]};
       for (const id of tatCa().map(b => b.id)) for (const [z, o] of Object.entries(d.quen?.[id] || {})) if (o && o.q > 0) (quen[id] ??= {})[z] = {q: +o.q, d: +o.d || 0, ...(o.h ? {h: 1} : {})};
-      if (save('bai', cuaToi) && save('nho', nho) && save('quen', quen)) toast(`Đã khôi phục ${moi.length} bài.`);
+      for (const id of tatCa().map(b => b.id)) for (const [z, v] of Object.entries(d.ngheLo?.[id] || {})) if (v) (ngheLo[id] ??= {})[z] = 1;
+      if (save('nghelo', ngheLo) && save('bai', cuaToi) && save('nho', nho) && save('quen', quen)) toast(`Đã khôi phục ${moi.length} bài.`);
       trangChu();
     } catch { toast('Tệp này không phải bản sao lưu của ứng dụng.'); }
   };
@@ -403,7 +418,7 @@ function trangSoan(b) {
   };
   if (b) $('#xoa').onclick = () => {
     if (!confirm(`Xóa bài "${b.ten}"? Không thể lấy lại nếu chưa sao lưu.`)) return;
-    cuaToi = cuaToi.filter(c => c !== b); delete nho[b.id]; delete quen[b.id]; save('bai', cuaToi); save('nho', nho); save('quen', quen); location.hash = '#/';
+    cuaToi = cuaToi.filter(c => c !== b); delete nho[b.id]; delete quen[b.id]; delete ngheLo[b.id]; save('nghelo', ngheLo); save('bai', cuaToi); save('nho', nho); save('quen', quen); location.hash = '#/';
   };
 }
 
@@ -414,7 +429,7 @@ function di() {
   if (t === 'bai' && b) trangBai(b, Object.hasOwn(MAN, man) ? man : 'the');
   else if (t === 'soan' && (id === 'moi' || cuaToi.includes(b))) trangSoan(b);
   else if (t === 'chon') trangChon();
-  else if (t === 'on' && Object.hasOwn(ON, id)) trangTron(Object.hasOwn(MAN, man) ? man : 'the', id);
+  else if (t === 'on' && Object.hasOwn(ON, id)) trangTron(Object.hasOwn(MAN, man) ? man : id === 'nghe' ? 'nghe' : 'the', id);
   else if (t === 'tron') trangTron(Object.hasOwn(MAN, man) ? man : 'the');
   else trangChu();
   if (!man || id !== baiCu) scrollTo(0, 0);
